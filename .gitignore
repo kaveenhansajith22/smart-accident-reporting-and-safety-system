@@ -1,0 +1,8 @@
+data/
+*.mv.db
+application-local.properties
+.env
+uploads/
+.idea/
+.vscode/
+target/
