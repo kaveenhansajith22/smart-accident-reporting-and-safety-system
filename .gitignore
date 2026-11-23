@@ -13,3 +13,4 @@ uploads/
 # Editor files
 .vscode/
 .idea/
+target/
