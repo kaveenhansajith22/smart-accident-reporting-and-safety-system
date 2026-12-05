@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html>
+
+<body>
+    <button id="send">Say hello</button>
+    <ul id="log"></ul>
+
+    <script>
+        // Open a connection that stays open to our server
+        const socket = new WebSocket("ws://" + location.host + "/ws/public");
+
+        function show(text) {
+            const item = document.createElement("li");
+            item.textContent = text; // textContent stops injected HTML from running
+            document.getElementById("log").appendChild(item);
+        }
+
+        socket.onopen = () => show("Connected");
+        socket.onmessage = (e) => show("Received: " + e.data);
+        socket.onclose = () => show("Disconnected");
+
+        document.getElementById("send").onclick = () =>
+            socket.send(JSON.stringify({ event: "hello" }));
+    </script>
+</body>
+
+</html>
