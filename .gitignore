@@ -1,8 +1,16 @@
+# Local database (each laptop keeps its own)
 data/
 *.mv.db
+
+# Secrets and personal settings
 application-local.properties
 .env
+
+# Build output and uploads
+target/
 uploads/
-.idea/
+
+# Editor files
 .vscode/
+.idea/
 target/
