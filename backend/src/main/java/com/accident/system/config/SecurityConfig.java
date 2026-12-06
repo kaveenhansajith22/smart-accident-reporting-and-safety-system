@@ -19,7 +19,8 @@ public class SecurityConfig {
     // STAGE 0 ONLY: everything is open so the team can test. Real role rules come in Stage 2.
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
-        http.csrf(csrf -> csrf.disable())   // we use JWT in a header, not cookies
+        http.csrf(csrf -> csrf.disable())                         // we use JWT in a header, not cookies
+            .headers(h -> h.frameOptions(f -> f.sameOrigin()))    // lets the H2 console open in a frame
             .authorizeHttpRequests(auth -> auth.anyRequest().permitAll());
         return http.build();
     }
