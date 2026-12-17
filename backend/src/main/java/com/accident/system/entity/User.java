@@ -4,7 +4,7 @@ import com.accident.system.enums.Role;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "users")
+@Table(name = "users") // "user" is a reserved word in many databases, so we use "users"
 public class User {
 
     @Id
@@ -13,17 +13,20 @@ public class User {
 
     private String name;
 
-    @Column(unique = true)
+    @Column(unique = true, nullable = false)
     private String email;
 
     private String phone;
 
-    private String passwordHash;
+    @Column(nullable = false)
+    private String passwordHash; // never the plain password
 
-    @Enumerated(EnumType.STRING)
-    private Role role = Role.CITIZEN;
+    @Enumerated(EnumType.STRING) // store "ADMIN", not the number 2
+    @Column(nullable = false)
+    private Role role;
 
     public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
 
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
