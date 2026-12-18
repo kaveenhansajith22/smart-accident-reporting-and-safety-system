@@ -1,6 +1,8 @@
 package com.accident.system.entity;
 
-import com.accident.system.enums.*;
+import com.accident.system.enums.AccidentStatus;
+import com.accident.system.enums.AccidentType;
+import com.accident.system.enums.Severity;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
@@ -12,6 +14,7 @@ public class Accident {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    // id of the user who reported it (a row in the users table)
     private Long reporterId;
 
     @Enumerated(EnumType.STRING)
@@ -21,16 +24,22 @@ public class Accident {
     private Severity severity;
 
     private boolean injured;
+
+    @Column(length = 1000)
     private String description;
+
     private double latitude;
     private double longitude;
+
     private String photoUrl;
 
     @Enumerated(EnumType.STRING)
     private AccidentStatus status = AccidentStatus.REPORTED;
 
-    private int confirmationCount = 1;   // the reporter counts as the first
-    private LocalDateTime createdAt;
+    // starts at 1 (the reporter), goes up when people press "I also see this"
+    private int confirmationCount = 1;
+
+    private LocalDateTime createdAt = LocalDateTime.now();
     private LocalDateTime resolvedAt;
 
     public Long getId() { return id; }
