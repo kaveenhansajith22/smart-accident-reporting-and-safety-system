@@ -9,7 +9,8 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
-
+import org.springframework.web.bind.annotation.GetMapping;
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -40,5 +41,11 @@ public class ReportController {
 
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(Map.of("id", saved.getId()));
+    }
+
+    @GetMapping("/api/accidents/active")
+    public List<PublicAccident> active() {
+
+        return service.activeReports();
     }
 }
