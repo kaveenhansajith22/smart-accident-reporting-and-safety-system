@@ -35,4 +35,7 @@ public interface AccidentRepository
             order by a.id desc, n.serviceType
             """)
     List<MapRow> findActiveMapRows();
+
+    List<MyReport> findByReporterIdOrderByCreatedAtDescIdDesc(
+            Long reporterId);
 }

@@ -70,5 +70,12 @@ public class ReportService {
         }
 
         return List.copyOf(reports.values());
+
+    }
+
+    public List<MyReport> myReports(@NotNull Long reporterId) {
+
+        return repository
+                .findByReporterIdOrderByCreatedAtDescIdDesc(reporterId);
     }
 }

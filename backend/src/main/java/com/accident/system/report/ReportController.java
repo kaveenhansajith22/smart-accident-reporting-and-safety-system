@@ -48,4 +48,26 @@ public class ReportController {
 
         return service.activeReports();
     }
+
+    @GetMapping("/api/accidents/mine")
+    public ResponseEntity<?> mine(
+            @AuthenticationPrincipal User citizen) {
+
+        if (citizen == null || citizen.getId() == null) {
+
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("message", "Please sign in"));
+        }
+
+        if (citizen.getRole() != Role.CITIZEN) {
+
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of(
+                            "message",
+                            "Only citizens can view their reports"));
+        }
+
+        return ResponseEntity.ok(
+                service.myReports(citizen.getId()));
+    }
 }
