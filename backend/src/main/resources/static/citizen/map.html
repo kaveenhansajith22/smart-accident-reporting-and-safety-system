@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>RoadWatch · Sri Lanka</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <link rel="stylesheet" href="citizen.css">
+  <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script defer src="citizen.js"></script>
+</head>
+<body>
+<header>
+  <strong><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#007463"/><path d="M6 23 13 8H19L26 23M16 10v4m0 3v6" stroke="white" stroke-width="2.7" fill="none"/></svg>RoadWatch</strong>
+  <nav><a href="#map">Public map</a><a href="#mine">My reports</a></nav>
+  <a class="call" href="tel:1990">Call 1990</a>
+</header>
+<main>
+  <div class="heading">
+    <div><small>SRI LANKA &nbsp; / &nbsp; ROAD SAFETY</small><h1 id="title">Active accidents</h1></div>
+    <a class="primary" href="#report" id="start">＋ Report accident</a>
+  </div>
+  <p class="notice">Student project · Reports here do not call emergency services. For an ambulance, call 1990.</p>
+  <p id="feedback" role="status"></p>
+  <div class="layout" id="layout">
+    <section id="locations" aria-label="Accident map">
+      <div id="canvas"></div>
+      <div class="legend"><span>● Awaiting response</span><span>● Response underway</span><span id="updated"></span></div>
+    </section>
+    <section id="publicPanel">
+      <div class="bar"><h2 id="count">Nearby reports</h2><button id="refresh">Refresh</button></div>
+      <div id="list"></div>
+    </section>
+    <section id="minePanel" hidden><h2>Report history</h2><div id="history"></div></section>
+    <section id="reportPanel" hidden>
+      <form id="form">
+        <h2>1. Choose the accident location</h2>
+        <p>Tap the map, enter coordinates or use your current location. Coordinates are public.</p>
+        <button type="button" id="gps">◎ Use my location</button>
+        <div class="pair">
+          <label>Latitude<input type="number" name="latitude" min="-90" max="90" step="any" required></label>
+          <label>Longitude<input type="number" name="longitude" min="-180" max="180" step="any" required></label>
+        </div>
+        <h2>2. Describe the accident</h2>
+        <div class="pair">
+          <label>Type<select name="type" required><option value="">Select</option><option value="COLLISION">Collision</option><option value="MOTORCYCLE">Motorcycle</option><option value="PEDESTRIAN">Pedestrian</option><option value="ROLLOVER">Rollover</option><option value="FIRE">Fire</option></select></label>
+          <label>Severity<select name="severity" required><option value="">Select</option><option value="MINOR">Minor</option><option value="SERIOUS">Serious</option><option value="CRITICAL">Critical</option></select></label>
+        </div>
+        <label>Is anyone injured?<select name="injured" required><option value="">Choose an answer</option><option value="true">Yes</option><option value="false">No</option></select></label>
+        <label>Description (optional)<textarea name="description" maxlength="1000" rows="2"></textarea></label>
+        <label>Private photo (optional) · JPEG or PNG up to 5 MB<input id="photo" type="file" accept="image/jpeg,image/png"></label>
+        <img id="preview" alt="Selected photo" hidden>
+        <button class="primary" type="submit">Submit report</button>
+      </form>
+      <div id="receipt" hidden>
+        <h2 id="saved"></h2><p id="services"></p>
+        <p id="photoState"></p><button id="retry" hidden>Retry photo upload</button>
+        <div id="guide"></div><a href="#mine">Track my reports →</a>
+      </div>
+    </section>
+  </div>
+</main>
+<dialog id="warning" aria-labelledby="question">
+  <small>POSSIBLE DUPLICATE</small><h2 id="question">Is this the same accident?</h2>
+  <p id="match"></p>
+  <button id="confirm" class="primary">I also see this</button>
+  <button id="separate">Report a different accident</button>
+  <button id="cancel">Cancel</button>
+</dialog>
+</body>
+</html>
