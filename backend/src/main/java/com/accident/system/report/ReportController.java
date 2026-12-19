@@ -3,16 +3,21 @@ package com.accident.system.report;
 import com.accident.system.entity.User;
 import com.accident.system.enums.Role;
 import jakarta.validation.Valid;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
+
 import java.util.List;
 import java.util.Map;
 
@@ -20,8 +25,10 @@ import java.util.Map;
 public class ReportController {
 
     private final ReportService service;
+    private final AccidentPhotoService photos;
 
-    public ReportController(ReportService service) {
+    public ReportController(ReportService service, AccidentPhotoService photos) {
+        this.photos = photos;
         this.service = service;
     }
 
@@ -44,6 +51,33 @@ public class ReportController {
 
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(Map.of("id", saved.getId()));
+    }
+
+    @PostMapping(value = "/api/accidents/{id}/photo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public Map<String, String> uploadPhoto(@PathVariable Long id,
+            @AuthenticationPrincipal User citizen,
+            @RequestParam(value = "photo", required = false) MultipartFile photo) {
+        String url = photos.upload(id, requireCitizenId(citizen), photo);
+        return Map.of("photoUrl", url);
+    }
+
+    @GetMapping("/api/accidents/{id}/photo")
+    public ResponseEntity<byte[]> viewPhoto(@PathVariable Long id, @AuthenticationPrincipal User citizen) {
+        AccidentPhoto photo = photos.load(id, requireCitizenId(citizen));
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .contentType(MediaType.parseMediaType(photo.getContentType()))
+                .body(photo.getData());
+    }
+
+    private Long requireCitizenId(User citizen) {
+        if (citizen == null || citizen.getId() == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Please sign in");
+        }
+        if (citizen.getRole() != Role.CITIZEN) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only citizens can access report photos");
+        }
+        return citizen.getId();
     }
 
     @PostMapping("/api/accidents/{id}/confirm")

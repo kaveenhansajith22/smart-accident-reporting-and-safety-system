@@ -13,10 +13,10 @@ import java.util.Optional;
 public interface AccidentRepository
         extends JpaRepository<Accident, Long> {
 
-    // Serialize confirmations for the same accident until the transaction commits.
+    // Serialize updates for the same accident until the transaction commits.
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select a from Accident a where a.id = ?1")
-    Optional<Accident> findForConfirmation(Long id);
+    Optional<Accident> findForUpdate(Long id);
 
     interface MapRow {
 

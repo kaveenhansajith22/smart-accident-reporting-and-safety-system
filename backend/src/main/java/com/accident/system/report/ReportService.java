@@ -48,7 +48,7 @@ public class ReportService {
 
     @Transactional
     public int confirm(@NotNull Long accidentId, @NotNull Long citizenId) {
-        Accident accident = repository.findForConfirmation(accidentId)
+        Accident accident = repository.findForUpdate(accidentId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Accident not found"));
 
         if (accident.getStatus() != AccidentStatus.REPORTED
