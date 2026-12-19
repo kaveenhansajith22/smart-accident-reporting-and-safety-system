@@ -17,3 +17,36 @@ so a failed upload can be retried without creating another report.
 
 From the backend folder, run `./mvnw -Dtest=AccidentPhotoTest test` to exercise
 both endpoints using simulated Spring Security users and an in-memory H2 database.
+
+## Possible duplicate when reporting
+
+Submit the usual JSON to `POST /api/accidents` as a signed-in citizen.
+The server checks reports created in the last 10 minutes (UTC), including
+the cutoff. Only REPORTED and IN_PROGRESS accidents within 100 metres qualify.
+Witnesses can describe the same crash differently, so the type need not match.
+The nearest match wins, with the newest report first for equal distances.
+
+With no match, HTTP 201 returns the new report ID as usual. With a match,
+HTTP 409 returns a warning and leaves both reports and confirmations unchanged.
+
+```json
+{
+  "message": "An accident was reported nearby. Is this the same accident?",
+  "accidentId": 10,
+  "type": "COLLISION",
+  "distanceMeters": 56,
+  "canConfirm": true
+}
+```
+
+Keep the form and any selected photo while the citizen decides.
+
+- **Same accident** — if `canConfirm` is true, send `POST /api/accidents/10/confirm`
+  with the returned ID and no body. Otherwise the citizen already counts.
+- **Different accident** — resend the original form JSON to
+  `POST /api/accidents?reportAnyway=true`. Only upload a photo after a 201,
+  using the newly created ID.
+- **Cancel** — make no further request.
+
+The warning is advisory. Simultaneous submissions can both pass the check
+before either report has been saved.

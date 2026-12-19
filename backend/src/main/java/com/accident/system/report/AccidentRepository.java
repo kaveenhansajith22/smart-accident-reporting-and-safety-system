@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.jpa.repository.Lock;
 import jakarta.persistence.LockModeType;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -17,6 +18,14 @@ public interface AccidentRepository
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select a from Accident a where a.id = ?1")
     Optional<Accident> findForUpdate(Long id);
+
+    @Query("""
+            select a from Accident a
+            where a.status in (REPORTED, IN_PROGRESS)
+              and a.createdAt between ?1 and ?2
+            order by a.createdAt desc, a.id desc
+            """)
+    List<Accident> findRecentActive(LocalDateTime start, LocalDateTime end);
 
     interface MapRow {
 

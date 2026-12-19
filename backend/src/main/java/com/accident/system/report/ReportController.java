@@ -35,6 +35,7 @@ public class ReportController {
     @PostMapping("/api/accidents")
     public ResponseEntity<?> create(
             @AuthenticationPrincipal User citizen,
+            @RequestParam(defaultValue = "false") boolean reportAnyway,
             @Valid @RequestBody CreateAccidentRequest request) {
 
         if (citizen == null || citizen.getId() == null) {
@@ -45,6 +46,13 @@ public class ReportController {
         if (citizen.getRole() != Role.CITIZEN) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(Map.of("message", "Only citizens can report accidents"));
+        }
+
+        if (!reportAnyway) {
+            var warning = service.findPossibleDuplicate(citizen.getId(), request);
+            if (warning.isPresent()) {
+                return ResponseEntity.status(HttpStatus.CONFLICT).body(warning.get());
+            }
         }
 
         var saved = service.saveReport(citizen.getId(), request);

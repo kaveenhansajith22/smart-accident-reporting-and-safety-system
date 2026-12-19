@@ -3,6 +3,8 @@ package com.accident.system.report;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Optional;
+import com.accident.system.dispatch.DistanceUtil;
 import com.accident.system.entity.Accident;
 import com.accident.system.entity.AccidentConfirmation;
 import com.accident.system.enums.AccidentStatus;
@@ -21,12 +23,45 @@ import java.time.ZoneOffset;
 @Validated
 public class ReportService {
 
+    private static final int DUPLICATE_MINUTES = 10;
+    private static final int DUPLICATE_METERS = 100;
+
     private final AccidentRepository repository;
     private final AccidentConfirmationRepository confirmations;
 
     public ReportService(AccidentRepository repository, AccidentConfirmationRepository confirmations) {
         this.repository = repository;
         this.confirmations = confirmations;
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<DuplicateWarning> findPossibleDuplicate(Long citizenId, CreateAccidentRequest request) {
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
+        var recent = repository.findRecentActive(now.minusMinutes(DUPLICATE_MINUTES), now);
+
+        Accident nearest = null;
+        double nearestMeters = Double.POSITIVE_INFINITY;
+        for (Accident accident : recent) {
+            double meters = 1000 * DistanceUtil.distanceKm(
+                    request.latitude().doubleValue(), request.longitude().doubleValue(),
+                    accident.getLatitude(), accident.getLongitude());
+
+            // Compare before rounding. Equal distances keep the newest report.
+            if (meters <= DUPLICATE_METERS && meters < nearestMeters) {
+                nearest = accident;
+                nearestMeters = meters;
+            }
+        }
+
+        if (nearest == null) {
+            return Optional.empty();
+        }
+
+        boolean canConfirm = !citizenId.equals(nearest.getReporterId())
+                && !confirmations.existsByAccidentIdAndUserId(nearest.getId(), citizenId);
+        return Optional.of(new DuplicateWarning(
+                "An accident was reported nearby. Is this the same accident?",
+                nearest.getId(), nearest.getType(), Math.round(nearestMeters), canConfirm));
     }
 
     public Accident saveReport(@NotNull Long reporterId,
