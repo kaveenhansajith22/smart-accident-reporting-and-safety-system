@@ -6,7 +6,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -56,6 +55,29 @@ class ReportControllerTest {
         private UsernamePasswordAuthenticationToken signedIn(User user) {
                 return UsernamePasswordAuthenticationToken.authenticated(
                                 user, null, List.of());
+        }
+
+        @Test
+        void limitsDescriptionBeforeSaving() throws Exception {
+                User citizen = users.findByEmail("citizen@demo.com").orElseThrow();
+                String json = """
+                        {"type":"COLLISION","severity":"MINOR","injured":false,
+                         "latitude":7,"longitude":79,"description":"%s"}
+                        """;
+                mvc.perform(report(7).content(json.formatted("x".repeat(1001)))
+                                .with(authentication(signedIn(citizen))))
+                        .andExpect(status().isBadRequest())
+                        .andExpect(jsonPath("$.message").value("Description must be 1000 characters or fewer"));
+                mvc.perform(report(7).content(json.formatted("x".repeat(1000)))
+                                .with(authentication(signedIn(citizen))))
+                        .andExpect(status().isCreated());
+        }
+
+        @Test
+        void malformedJsonHasReadableMessage() throws Exception {
+                mvc.perform(report(7).content("{"))
+                        .andExpect(status().isBadRequest())
+                        .andExpect(jsonPath("$.message").isNotEmpty());
         }
 
         @Test

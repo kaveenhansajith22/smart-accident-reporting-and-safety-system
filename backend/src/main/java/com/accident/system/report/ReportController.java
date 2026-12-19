@@ -7,6 +7,8 @@ import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -101,6 +103,11 @@ public class ReportController {
 
         int count = service.confirm(id, citizen.getId());
         return ResponseEntity.ok(Map.of("confirmationCount", count));
+    }
+
+    @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
+    public ResponseEntity<?> invalidInput() {
+        return ResponseEntity.badRequest().body(Map.of("message", "Check the report fields and request format"));
     }
 
     @ExceptionHandler(ResponseStatusException.class)
