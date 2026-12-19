@@ -12,6 +12,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -38,19 +39,24 @@ public class AuthController {
 
     public record RegisterResponse(Long id) { }
 
+    public record MeResponse(Long userId, Role role, Long serviceId) { }
+
     private final UserRepository userRepository;
     private final EmergencyServiceRepository serviceRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final CurrentUser currentUser;
 
     public AuthController(UserRepository userRepository,
                           EmergencyServiceRepository serviceRepository,
                           PasswordEncoder passwordEncoder,
-                          JwtService jwtService) {
+                          JwtService jwtService,
+                          CurrentUser currentUser) {
         this.userRepository = userRepository;
         this.serviceRepository = serviceRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.currentUser = currentUser;
     }
 
     @PostMapping("/register")
@@ -92,5 +98,11 @@ public class AuthController {
 
         String token = jwtService.createToken(user, serviceId);
         return ResponseEntity.ok(new LoginResponse(token, user.getRole(), user.getName(), user.getId(), serviceId));
+    }
+
+    // Who am I? Needs a valid token (the security rules answer 401 without one)
+    @GetMapping("/me")
+    public MeResponse me() {
+        return new MeResponse(currentUser.userId(), currentUser.role(), currentUser.serviceId());
     }
 }
