@@ -4,6 +4,11 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import com.accident.system.entity.Accident;
+import com.accident.system.entity.AccidentConfirmation;
+import com.accident.system.enums.AccidentStatus;
+import org.springframework.http.HttpStatus;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.stereotype.Service;
@@ -17,9 +22,11 @@ import java.time.ZoneOffset;
 public class ReportService {
 
     private final AccidentRepository repository;
+    private final AccidentConfirmationRepository confirmations;
 
-    public ReportService(AccidentRepository repository) {
+    public ReportService(AccidentRepository repository, AccidentConfirmationRepository confirmations) {
         this.repository = repository;
+        this.confirmations = confirmations;
     }
 
     public Accident saveReport(@NotNull Long reporterId,
@@ -37,6 +44,33 @@ public class ReportService {
         accident.setCreatedAt(LocalDateTime.now(ZoneOffset.UTC));
 
         return repository.save(accident);
+    }
+
+    @Transactional
+    public int confirm(@NotNull Long accidentId, @NotNull Long citizenId) {
+        Accident accident = repository.findForConfirmation(accidentId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Accident not found"));
+
+        if (accident.getStatus() != AccidentStatus.REPORTED
+                && accident.getStatus() != AccidentStatus.IN_PROGRESS) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Only active accidents can be confirmed");
+        }
+
+        // The original reporter is already included in the initial count of one.
+        if (citizenId.equals(accident.getReporterId())
+                || confirmations.existsByAccidentIdAndUserId(accidentId, citizenId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "You have already confirmed this accident");
+        }
+
+        AccidentConfirmation confirmation = new AccidentConfirmation();
+        confirmation.setAccidentId(accidentId);
+        confirmation.setUserId(citizenId);
+        confirmation.setCreatedAt(LocalDateTime.now(ZoneOffset.UTC));
+        confirmations.save(confirmation);
+
+        // JPA saves this change together with the confirmation when the transaction commits.
+        accident.setConfirmationCount(accident.getConfirmationCount() + 1);
+        return accident.getConfirmationCount();
     }
 
     public List<PublicAccident> activeReports() {

@@ -4,11 +4,19 @@ import com.accident.system.entity.Accident;
 import com.accident.system.enums.*;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.Lock;
+import jakarta.persistence.LockModeType;
 
 import java.util.List;
+import java.util.Optional;
 
 public interface AccidentRepository
         extends JpaRepository<Accident, Long> {
+
+    // Serialize confirmations for the same accident until the transaction commits.
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select a from Accident a where a.id = ?1")
+    Optional<Accident> findForConfirmation(Long id);
 
     interface MapRow {
 
