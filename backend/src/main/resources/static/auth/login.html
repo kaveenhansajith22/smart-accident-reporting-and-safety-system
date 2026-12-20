@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Log in - RoadSafe</title>
+  <link rel="stylesheet" href="/common/style.css">
+</head>
+<body>
+  <header class="public-header">
+    <a class="brand" href="/auth/login.html">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5l8-3z"/></svg>
+      <span>RoadSafe</span>
+    </a>
+    <a class="btn btn-emergency" href="tel:1990">Emergency: 1990</a>
+  </header>
+
+  <main class="container narrow public-main">
+    <p class="eyebrow">RoadSafe</p>
+    <h1>Welcome back</h1>
+    <p class="muted">Log in to report accidents and track your reports. Emergency services and volunteers use the same login.</p>
+
+    <div class="notice">
+      <div>
+        <strong>Your privacy matters</strong>
+        Your personal information is protected and never displayed on the public map.
+      </div>
+    </div>
+
+    <form id="login-form" class="card">
+      <h2>Log in</h2>
+      <p class="muted">Enter your email and password.</p>
+
+      <div id="error" class="alert alert-error hidden" role="alert"></div>
+
+      <div class="field">
+        <label for="email">Email *</label>
+        <input id="email" type="email" autocomplete="username" placeholder="you@example.com" required>
+      </div>
+      <div class="field">
+        <label for="password">Password *</label>
+        <input id="password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
+      </div>
+
+      <button id="submit" class="btn btn-primary btn-block" type="submit">Log in</button>
+      <p class="muted" style="text-align:center; margin:1rem 0 0;">
+        New here? <a href="/auth/register.html">Create an account</a>
+      </p>
+    </form>
+
+    <p class="footnote">
+      RoadSafe supports the 1990 ambulance service and does not replace it.
+      In an emergency, call <a href="tel:1990">1990</a> first.
+    </p>
+  </main>
+
+  <script src="/common/auth.js"></script>
+  <script src="/common/api.js"></script>
+  <script>
+    Auth.redirectIfLoggedIn();
+
+    const form = document.getElementById("login-form");
+    const errorBox = document.getElementById("error");
+    const submit = document.getElementById("submit");
+
+    function showError(message) {
+      errorBox.textContent = message;   // textContent, never innerHTML, so server text cannot inject HTML
+      errorBox.classList.remove("hidden");
+    }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      errorBox.classList.add("hidden");
+      submit.disabled = true;
+      submit.textContent = "Logging in...";
+
+      try {
+        const result = await callApi("POST", "/api/auth/login", {
+          email: document.getElementById("email").value.trim(),
+          password: document.getElementById("password").value,
+        });
+        if (!Auth.saveSession(result)) {
+          showError("Your browser is blocking storage, so we cannot keep you logged in. Allow site data and try again.");
+          return;
+        }
+        Auth.redirectByRole(result.role);
+      } catch (error) {
+        showError(error.message);
+      } finally {
+        submit.disabled = false;
+        submit.textContent = "Log in";
+      }
+    });
+  </script>
+</body>
+</html>

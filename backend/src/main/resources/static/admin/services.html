@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Service accounts - RoadSafe Admin</title>
+  <link rel="stylesheet" href="/common/style.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <a class="brand" href="/admin/index.html">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5l8-3z"/></svg>
+        <span>RoadSafe Admin</span>
+      </a>
+      <nav id="nav"></nav>
+    </aside>
+
+    <div class="main">
+      <header class="topbar">
+        <strong id="page-title"></strong>
+        <div class="actions">
+          <a class="btn btn-emergency" href="tel:1990">Emergency: 1990</a>
+          <span id="user-name" class="muted"></span>
+          <button id="logout" class="btn btn-secondary btn-small" type="button">Log out</button>
+        </div>
+      </header>
+
+      <main class="content">
+        <div class="page-head">
+          <p class="eyebrow">Administration</p>
+          <h1>Create a service account</h1>
+          <p class="muted">Ambulance, police and fire units cannot register themselves. Only an admin creates them.</p>
+        </div>
+
+        <form id="service-form" class="card" style="max-width: 720px;">
+          <div id="message" class="alert hidden" role="status"></div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="name">Service name *</label>
+              <input id="name" type="text" placeholder="Negombo Ambulance" required>
+            </div>
+            <div class="field">
+              <label for="type">Service type *</label>
+              <select id="type" required>
+                <option value="AMBULANCE">Ambulance</option>
+                <option value="POLICE">Police</option>
+                <option value="FIRE">Fire brigade</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="email">Login email *</label>
+              <input id="email" type="email" autocomplete="off" required>
+            </div>
+            <div class="field">
+              <label for="phone">Phone *</label>
+              <input id="phone" type="tel" placeholder="0112345678" pattern="[0-9+ ]{9,15}"
+                     title="9 to 15 digits, + and spaces allowed" required>
+            </div>
+            <div class="field">
+              <label for="password">Password *</label>
+              <input id="password" type="password" autocomplete="new-password" minlength="6" maxlength="72" required>
+              <div class="hint">At least 6 characters. Give it to the service in person.</div>
+            </div>
+            <div></div>
+            <div class="field">
+              <label for="lat">Latitude *</label>
+              <input id="lat" type="number" step="any" min="-90" max="90" placeholder="7.2083" required>
+            </div>
+            <div class="field">
+              <label for="lng">Longitude *</label>
+              <input id="lng" type="number" step="any" min="-180" max="180" placeholder="79.8358" required>
+            </div>
+          </div>
+
+          <div class="actions">
+            <button id="submit" class="btn btn-primary" type="submit">Create account</button>
+            <button id="locate" class="btn btn-secondary" type="button">Use my location</button>
+          </div>
+        </form>
+      </main>
+    </div>
+  </div>
+
+  <script src="/common/auth.js"></script>
+  <script src="/common/api.js"></script>
+  <script src="/admin/admin.js"></script>
+  <script>
+    const admin = AdminShell.start("services", "Service accounts");
+
+    if (admin) {
+      const form = document.getElementById("service-form");
+      const message = document.getElementById("message");
+      const submit = document.getElementById("submit");
+
+      function show(text, kind) {
+        message.textContent = text;   // textContent, so no HTML from the server can be injected
+        message.className = "alert alert-" + kind;
+      }
+
+      // Fills the coordinates from the browser's location (works on localhost or HTTPS)
+      document.getElementById("locate").addEventListener("click", () => {
+        if (!navigator.geolocation) { show("This browser cannot find your location.", "error"); return; }
+        navigator.geolocation.getCurrentPosition(
+          (position) => {
+            document.getElementById("lat").value = position.coords.latitude.toFixed(6);
+            document.getElementById("lng").value = position.coords.longitude.toFixed(6);
+          },
+          () => show("Could not read your location. Type the coordinates instead.", "error")
+        );
+      });
+
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        message.className = "alert hidden";
+        submit.disabled = true;
+        submit.textContent = "Creating...";
+
+        try {
+          const created = await callApi("POST", "/api/admin/services", {
+            name: document.getElementById("name").value.trim(),
+            email: document.getElementById("email").value.trim(),
+            phone: document.getElementById("phone").value.trim(),
+            password: document.getElementById("password").value,
+            type: document.getElementById("type").value,
+            latitude: Number(document.getElementById("lat").value),
+            longitude: Number(document.getElementById("lng").value),
+          });
+          show("Created " + created.name + " (" + created.type + "). Service id: " + created.serviceId + ".", "success");
+          form.reset();
+        } catch (error) {
+          show(error.message, "error");
+        } finally {
+          submit.disabled = false;
+          submit.textContent = "Create account";
+        }
+      });
+    }
+  </script>
+</body>
+</html>

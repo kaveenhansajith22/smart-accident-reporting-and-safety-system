@@ -62,6 +62,15 @@ public class DataSeeder implements CommandLineRunner {
         profile.setLocationUpdatedAt(LocalDateTime.now(ZoneOffset.UTC));
         volunteerRepository.save(profile);
 
+        // A second citizen whose volunteer application is still waiting for the admin
+        User applicant = createUser("Demo Applicant", "applicant@demo.com", "0710000004", "applicant123", Role.CITIZEN);
+        VolunteerProfile pending = new VolunteerProfile();
+        pending.setUserId(applicant.getId());
+        pending.setQualification("St John first aid course");
+        pending.setCertificateNo("DEMO-002");
+        pending.setStatus(VolunteerStatus.PENDING);
+        volunteerRepository.save(pending);
+
         System.out.println("DataSeeder: demo data created.");
     }
 
