@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Create account - RoadSafe</title>
+  <link rel="stylesheet" href="/common/style.css">
+</head>
+<body>
+  <header class="public-header">
+    <a class="brand" href="/auth/login.html">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5l8-3z"/></svg>
+      <span>RoadSafe</span>
+    </a>
+    <a class="btn btn-emergency" href="tel:1990">Emergency: 1990</a>
+  </header>
+
+  <main class="container narrow public-main">
+    <p class="eyebrow">Create account</p>
+    <h1>Join RoadSafe</h1>
+    <p class="muted">An account lets you report road accidents and follow the help that is on its way.</p>
+
+    <div class="notice">
+      <div>
+        <strong>Your privacy matters</strong>
+        Your name, phone and email are never shown on the public map.
+      </div>
+    </div>
+
+    <form id="register-form" class="card">
+      <div id="error" class="alert alert-error hidden" role="alert"></div>
+
+      <div class="field">
+        <label for="name">Full name *</label>
+        <input id="name" type="text" autocomplete="name" required>
+      </div>
+      <div class="field">
+        <label for="email">Email *</label>
+        <input id="email" type="email" autocomplete="email" placeholder="you@example.com" required>
+      </div>
+      <div class="field">
+        <label for="phone">Phone *</label>
+        <input id="phone" type="tel" autocomplete="tel" placeholder="0771234567"
+               pattern="[0-9+ ]{9,15}" title="9 to 15 digits, + and spaces allowed" required>
+      </div>
+      <div class="field">
+        <label for="password">Password *</label>
+        <input id="password" type="password" autocomplete="new-password" minlength="6" maxlength="72" required>
+        <div class="hint">At least 6 characters.</div>
+      </div>
+      <div class="field">
+        <label for="confirm">Confirm password *</label>
+        <input id="confirm" type="password" autocomplete="new-password" required>
+      </div>
+
+      <button id="submit" class="btn btn-primary btn-block" type="submit">Create account</button>
+      <p class="muted" style="text-align:center; margin:1rem 0 0;">
+        Already have an account? <a href="/auth/login.html">Log in</a>
+      </p>
+    </form>
+
+    <p class="footnote">
+      RoadSafe supports the 1990 ambulance service and does not replace it.
+      In an emergency, call <a href="tel:1990">1990</a> first.
+    </p>
+  </main>
+
+  <script src="/common/auth.js"></script>
+  <script src="/common/api.js"></script>
+  <script>
+    Auth.redirectIfLoggedIn();
+
+    const form = document.getElementById("register-form");
+    const errorBox = document.getElementById("error");
+    const submit = document.getElementById("submit");
+
+    function showError(message) {
+      errorBox.textContent = message;
+      errorBox.classList.remove("hidden");
+    }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      errorBox.classList.add("hidden");
+
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value;
+
+      if (password !== document.getElementById("confirm").value) {
+        showError("The two passwords do not match.");
+        return;
+      }
+
+      submit.disabled = true;
+      submit.textContent = "Creating account...";
+
+      try {
+        // The browser checks are a convenience. The server checks everything again.
+        await callApi("POST", "/api/auth/register", {
+          name: document.getElementById("name").value.trim(),
+          email: email,
+          phone: document.getElementById("phone").value.trim(),
+          password: password,
+        });
+
+        // Log in straight away so the user does not have to type the details again
+        try {
+          const result = await callApi("POST", "/api/auth/login", { email: email, password: password });
+          if (Auth.saveSession(result)) {
+            Auth.redirectByRole(result.role);
+            return;
+          }
+        } catch (loginError) {
+          // fall through to the login page below
+        }
+        window.location.replace("/auth/login.html");
+      } catch (error) {
+        showError(error.message);
+      } finally {
+        submit.disabled = false;
+        submit.textContent = "Create account";
+      }
+    });
+  </script>
+</body>
+</html>
