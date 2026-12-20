@@ -6,16 +6,14 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import com.accident.system.security.JwtService;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 import org.springframework.test.context.jdbc.Sql;
@@ -27,6 +25,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @AutoConfigureMockMvc
 @Transactional
 class ReportControllerTest {
+
+        @Autowired JwtService jwt;
 
         @Autowired
         MockMvc mvc;
@@ -52,9 +52,30 @@ class ReportControllerTest {
                                                 """.formatted(latitude));
         }
 
-        private UsernamePasswordAuthenticationToken signedIn(User user) {
-                return UsernamePasswordAuthenticationToken.authenticated(
-                                user, null, List.of());
+        private String bearer(User user) {
+                return "Bearer " + jwt.createToken(user, null);
+        }
+
+        @Test
+        void loginTokenCreatesAndTracksACitizensReport() throws Exception {
+                var login = mvc.perform(post("/api/auth/login")
+                                .contentType("application/json")
+                                .content("""
+                                        {"email":"citizen@demo.com","password":"citizen123"}
+                                        """))
+                        .andExpect(status().isOk())
+                        .andReturn().getResponse();
+
+                var mapper = tools.jackson.databind.json.JsonMapper.builder().build();
+                String token = "Bearer " + mapper.readTree(login.getContentAsString()).get("token").asText();
+                var saved = mvc.perform(report(7).header("Authorization", token))
+                        .andExpect(status().isCreated())
+                        .andReturn().getResponse();
+                long id = mapper.readTree(saved.getContentAsString()).get("id").asLong();
+
+                mvc.perform(get("/api/accidents/mine").header("Authorization", token))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$[0].id").value(id));
         }
 
         @Test
@@ -65,17 +86,18 @@ class ReportControllerTest {
                          "latitude":7,"longitude":79,"description":"%s"}
                         """;
                 mvc.perform(report(7).content(json.formatted("x".repeat(1001)))
-                                .with(authentication(signedIn(citizen))))
+                                .header("Authorization", bearer(citizen)))
                         .andExpect(status().isBadRequest())
                         .andExpect(jsonPath("$.message").value("Description must be 1000 characters or fewer"));
                 mvc.perform(report(7).content(json.formatted("x".repeat(1000)))
-                                .with(authentication(signedIn(citizen))))
+                                .header("Authorization", bearer(citizen)))
                         .andExpect(status().isCreated());
         }
 
         @Test
         void malformedJsonHasReadableMessage() throws Exception {
-                mvc.perform(report(7).content("{"))
+                User citizen = users.findByEmail("citizen@demo.com").orElseThrow();
+                mvc.perform(report(7).content("{").header("Authorization", bearer(citizen)))
                         .andExpect(status().isBadRequest())
                         .andExpect(jsonPath("$.message").isNotEmpty());
         }
@@ -87,7 +109,7 @@ class ReportControllerTest {
                                 .orElseThrow();
 
                 mvc.perform(report(7)
-                                .with(authentication(signedIn(citizen))))
+                                .header("Authorization", bearer(citizen)))
                                 .andExpect(status().isCreated())
                                 .andExpect(jsonPath("$.id").isNumber())
                                 .andExpect(jsonPath("$.reporterId").doesNotExist());
@@ -189,7 +211,7 @@ class ReportControllerTest {
                                 .orElseThrow();
 
                 mvc.perform(report(91)
-                                .with(authentication(signedIn(citizen))))
+                                .header("Authorization", bearer(citizen)))
                                 .andExpect(status().isBadRequest())
                                 .andExpect(jsonPath("$.message").isString());
 
@@ -212,7 +234,7 @@ class ReportControllerTest {
                                 .orElseThrow();
 
                 mvc.perform(report(7)
-                                .with(authentication(signedIn(admin))))
+                                .header("Authorization", bearer(admin)))
                                 .andExpect(status().isForbidden());
 
                 assertThat(accidents.count()).isZero();
@@ -248,7 +270,7 @@ class ReportControllerTest {
 
                 mvc.perform(get("/api/accidents/mine")
                                 .param("reporterId", other.getId().toString())
-                                .with(authentication(signedIn(me))))
+                                .header("Authorization", bearer(me)))
 
                                 .andExpect(status().isOk())
                                 .andExpect(jsonPath("$.length()").value(2))
@@ -265,7 +287,7 @@ class ReportControllerTest {
                                 .orElseThrow();
 
                 mvc.perform(get("/api/accidents/mine")
-                                .with(authentication(signedIn(me))))
+                                .header("Authorization", bearer(me)))
 
                                 .andExpect(status().isOk())
                                 .andExpect(content().json(
@@ -280,7 +302,7 @@ class ReportControllerTest {
                                 .orElseThrow();
 
                 mvc.perform(get("/api/accidents/mine")
-                                .with(authentication(signedIn(admin))))
+                                .header("Authorization", bearer(admin)))
 
                                 .andExpect(status().isForbidden());
         }

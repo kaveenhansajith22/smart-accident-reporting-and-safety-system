@@ -11,7 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import com.accident.system.security.JwtService;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
@@ -21,13 +21,14 @@ import java.io.ByteArrayOutputStream;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:photo_test")
 @AutoConfigureMockMvc
 class AccidentPhotoTest {
+
+    @Autowired JwtService jwt;
 
     @Autowired MockMvc mvc;
     @Autowired UserRepository users;
@@ -56,7 +57,10 @@ class AccidentPhotoTest {
     }
 
     private RequestPostProcessor signedIn(User user) {
-        return authentication(UsernamePasswordAuthenticationToken.authenticated(user, null, List.of()));
+        return request -> {
+            request.addHeader("Authorization", "Bearer " + jwt.createToken(user, null));
+            return request;
+        };
     }
 
     @Test

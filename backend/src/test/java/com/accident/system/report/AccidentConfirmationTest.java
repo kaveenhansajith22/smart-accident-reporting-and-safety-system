@@ -11,7 +11,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import com.accident.system.security.JwtService;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
@@ -21,7 +21,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -29,6 +28,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:confirmation_test")
 @AutoConfigureMockMvc
 class AccidentConfirmationTest {
+
+    @Autowired JwtService jwt;
 
     @Autowired MockMvc mvc;
     @Autowired UserRepository users;
@@ -49,8 +50,8 @@ class AccidentConfirmationTest {
     }
 
     private MockHttpServletRequestBuilder confirm(Long accidentId, User user) {
-        var token = UsernamePasswordAuthenticationToken.authenticated(user, null, List.of());
-        return post("/api/accidents/{id}/confirm", accidentId).with(authentication(token));
+        String token = jwt.createToken(user, null);
+        return post("/api/accidents/{id}/confirm", accidentId).header("Authorization", "Bearer " + token);
     }
 
     private int savedCount() {

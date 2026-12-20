@@ -3,16 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>RoadWatch · Sri Lanka</title>
+  <title>RoadSafe · Sri Lanka</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <link rel="stylesheet" href="citizen.css">
   <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script defer src="/common/auth.js"></script>
+  <script defer src="/common/api.js"></script>
   <script defer src="citizen.js"></script>
 </head>
 <body>
 <header>
-  <strong><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#007463"/><path d="M6 23 13 8H19L26 23M16 10v4m0 3v6" stroke="white" stroke-width="2.7" fill="none"/></svg>RoadWatch</strong>
-  <nav><a href="#map">Public map</a><a href="#mine">My reports</a></nav>
+  <strong><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#007463"/><path d="M6 23 13 8H19L26 23M16 10v4m0 3v6" stroke="white" stroke-width="2.7" fill="none"/></svg>RoadSafe</strong>
+  <nav><a href="#map">Public map</a><a href="#mine">My reports</a><a id="session" href="/auth/login.html">Log in</a></nav>
   <a class="call" href="tel:1990">Call 1990</a>
 </header>
 <main>

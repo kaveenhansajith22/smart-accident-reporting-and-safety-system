@@ -16,7 +16,7 @@ so a failed upload can be retried without creating another report.
    sample images for demonstrations. The public map omits the photo.
 
 From the backend folder, run `./mvnw -Dtest=AccidentPhotoTest test` to exercise
-both endpoints using simulated Spring Security users and an in-memory H2 database.
+both endpoints using signed test tokens through the JWT filter and an in-memory H2 database.
 
 ## Possible duplicate when reporting
 

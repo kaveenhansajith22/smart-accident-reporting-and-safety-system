@@ -6,15 +6,18 @@ const feedback = message => { byId("feedback").textContent = message; };
 const label = value => value.toLowerCase().replaceAll("_", " ");
 let page, pin, savedId, pending, previewUrl;
 
-// Only the optional local test server uses these per-tab practice links.
-const practice = location.origin === "http://127.0.0.1:8091";
-if (practice && location.hash.startsWith("#practice=")) {
-    sessionStorage.setItem("practice",location.hash.slice(10));
-    history.replaceState(null,"",location.pathname);
+const session = Auth.getUser();
+if (session) {
+    byId("session").textContent = "Log out";
+    byId("session").onclick = event => {
+        event.preventDefault();
+        Auth.logout();
+    };
 }
-if (practice && sessionStorage.getItem("practice")) {
-    document.querySelector(".notice").textContent = "Practice session · Use sample information only. Nothing is dispatched.";
-}
+// Clear private content if the active account changes in a different tab.
+window.addEventListener("storage", () => {
+    if (session?.userId !== Auth.getUser()?.userId) location.reload();
+});
 
 function element(tag, text) {
     const node = document.createElement(tag);
@@ -22,10 +25,10 @@ function element(tag, text) {
     return node;
 }
 
-// Keep the temporary token convention here until the shared auth helper is available.
+// Duplicate warnings need the full 409 response. Photos use multipart data or binary responses.
 async function api(path, body, photo = false) {
     const headers = {};
-    const token = practice ? sessionStorage.getItem("practice") : localStorage.getItem("token");
+    const token = Auth.getToken();
     if (token && path !== "/active") headers.Authorization = "Bearer " + token;
     if (typeof body === "string") headers["Content-Type"] = "application/json";
     const response = await fetch("/api/accidents" + path, {
@@ -34,7 +37,10 @@ async function api(path, body, photo = false) {
     if (photo && response.ok) return response.blob();
     const data = await response.json().catch(() => ({}));
     if (response.status === 409 && data.accidentId) return data;
-    if (response.status === 401) throw Error("Sign in as a citizen to continue. This needs the team login service.");
+    if (response.status === 401) {
+        Auth.logout();
+        throw Error("Please log in again.");
+    }
     if (!response.ok) throw Error(data.message || "Request failed (" + response.status + ")");
     return data;
 }
@@ -81,7 +87,8 @@ function actionButton(text, action) {
     return button;
 }
 async function confirmAccident(id) {
-    const result = await api("/" + id + "/confirm", null);
+    if (!Auth.requireRole("CITIZEN")) return;
+    const result = await callApi("POST", "/api/accidents/" + id + "/confirm");
     feedback("Confirmed report #" + id + " · " + result.confirmationCount + " witnesses");
     if (page === "map") await loadMap();
 }
@@ -130,7 +137,7 @@ byId("refresh").onclick = event => run(event.currentTarget,loadMap);
 async function loadHistory() {
     const history = byId("history");
     history.replaceChildren();
-    const reports = await api("/mine");
+    const reports = await callApi("GET", "/api/accidents/mine");
     if (page !== "mine") return;
     if (!reports.length) history.append(element("p","You have no reports yet."));
     for (const report of reports) {
@@ -236,6 +243,7 @@ byId("confirm").onclick = () => {
 
 function showPage() {
     page = ["mine","report"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "map";
+    if (page !== "map" && !Auth.requireRole("CITIZEN")) return;
     feedback("");
     byId("title").textContent = {map:"Active accidents",mine:"My reports",report:"Report an accident"}[page];
     for (const link of document.querySelectorAll("nav a")) {

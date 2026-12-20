@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin dashboard - RoadSafe</title>
+  <link rel="stylesheet" href="/common/style.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <a class="brand" href="/admin/index.html">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5l8-3z"/></svg>
+        <span>RoadSafe Admin</span>
+      </a>
+      <nav id="nav"></nav>
+    </aside>
+
+    <div class="main">
+      <header class="topbar">
+        <strong id="page-title"></strong>
+        <div class="actions">
+          <a class="btn btn-emergency" href="tel:1990">Emergency: 1990</a>
+          <span id="user-name" class="muted"></span>
+          <button id="logout" class="btn btn-secondary btn-small" type="button">Log out</button>
+        </div>
+      </header>
+
+      <main class="content">
+        <div class="page-head">
+          <p class="eyebrow">Administration</p>
+          <h1>Admin dashboard</h1>
+          <p class="muted">Manage service accounts and review volunteer applications.</p>
+        </div>
+
+        <div class="cards">
+          <a class="card link-card" href="/admin/volunteers.html">
+            <p class="muted">Volunteer applications waiting</p>
+            <div id="pending-count" class="stat">-</div>
+            <p class="muted">Review and decide</p>
+          </a>
+          <a class="card link-card" href="/admin/services.html">
+            <p class="muted">Service accounts</p>
+            <div class="stat">+</div>
+            <p class="muted">Create an ambulance, police or fire account</p>
+          </a>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="/common/auth.js"></script>
+  <script src="/common/api.js"></script>
+  <script src="/admin/admin.js"></script>
+  <script>
+    const admin = AdminShell.start("dashboard", "Dashboard");
+
+    if (admin) {
+      callApi("GET", "/api/admin/volunteers/pending")
+        .then((list) => { document.getElementById("pending-count").textContent = list.length; })
+        .catch(() => { document.getElementById("pending-count").textContent = "?"; });
+    }
+  </script>
+</body>
+</html>

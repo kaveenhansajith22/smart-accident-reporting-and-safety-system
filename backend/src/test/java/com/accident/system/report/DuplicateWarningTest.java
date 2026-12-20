@@ -12,7 +12,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import com.accident.system.security.JwtService;
 import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -20,10 +20,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
-import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -31,6 +29,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @Transactional
 class DuplicateWarningTest {
+
+    @Autowired JwtService jwt;
 
     @Autowired MockMvc mvc;
     @Autowired AccidentRepository accidents;
@@ -60,8 +60,8 @@ class DuplicateWarningTest {
     }
 
     private MockHttpServletRequestBuilder asCitizen(MockHttpServletRequestBuilder request, User citizen) {
-        var token = UsernamePasswordAuthenticationToken.authenticated(citizen, null, List.of());
-        return request.with(authentication(token));
+        String token = jwt.createToken(citizen, null);
+        return request.header("Authorization", "Bearer " + token);
     }
 
     private MockHttpServletRequestBuilder report(User citizen) {
