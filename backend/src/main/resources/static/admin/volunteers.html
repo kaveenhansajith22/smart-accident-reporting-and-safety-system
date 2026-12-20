@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Volunteer applications - RoadSafe Admin</title>
+  <link rel="stylesheet" href="/common/style.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <a class="brand" href="/admin/index.html">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5l8-3z"/></svg>
+        <span>RoadSafe Admin</span>
+      </a>
+      <nav id="nav"></nav>
+    </aside>
+
+    <div class="main">
+      <header class="topbar">
+        <strong id="page-title"></strong>
+        <div class="actions">
+          <a class="btn btn-emergency" href="tel:1990">Emergency: 1990</a>
+          <span id="user-name" class="muted"></span>
+          <button id="logout" class="btn btn-secondary btn-small" type="button">Log out</button>
+        </div>
+      </header>
+
+      <main class="content">
+        <div class="page-head">
+          <p class="eyebrow">Administration</p>
+          <h1>Volunteer applications</h1>
+          <p class="muted">Only approved volunteers receive accident alerts. Check the qualification and certificate before you approve.</p>
+        </div>
+
+        <div id="message" class="alert hidden" role="status"></div>
+
+        <div class="card">
+          <p id="empty" class="muted hidden">No applications are waiting.</p>
+          <div id="table-wrap" class="table-wrap hidden">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Name</th><th>Email</th><th>Phone</th><th>Qualification</th><th>Certificate no.</th><th>Decision</th>
+                </tr>
+              </thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="/common/auth.js"></script>
+  <script src="/common/api.js"></script>
+  <script src="/admin/admin.js"></script>
+  <script>
+    const admin = AdminShell.start("volunteers", "Volunteer applications");
+
+    if (admin) {
+      const rows = document.getElementById("rows");
+      const empty = document.getElementById("empty");
+      const tableWrap = document.getElementById("table-wrap");
+      const message = document.getElementById("message");
+
+      function show(text, kind) {
+        message.textContent = text;   // textContent, so no HTML from the server can be injected
+        message.className = "alert alert-" + kind;
+      }
+
+      function makeButton(label, classes, onClick) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = classes;
+        button.textContent = label;
+        button.addEventListener("click", onClick);
+        return button;
+      }
+
+      function makeRow(item) {
+        const tr = document.createElement("tr");
+        [item.name, item.email, item.phone, item.qualification, item.certificateNo].forEach((value) => {
+          const td = document.createElement("td");
+          td.textContent = value == null ? "-" : value;
+          tr.appendChild(td);
+        });
+
+        const decision = document.createElement("td");
+        const box = document.createElement("div");
+        box.className = "actions";
+        box.appendChild(makeButton("Approve", "btn btn-primary btn-small", () => review(item, true, box)));
+        box.appendChild(makeButton("Reject", "btn btn-secondary btn-small", () => review(item, false, box)));
+        decision.appendChild(box);
+        tr.appendChild(decision);
+        return tr;
+      }
+
+      async function load() {
+        try {
+          const list = await callApi("GET", "/api/admin/volunteers/pending");
+          rows.replaceChildren();
+          list.forEach((item) => rows.appendChild(makeRow(item)));
+          empty.classList.toggle("hidden", list.length > 0);
+          tableWrap.classList.toggle("hidden", list.length === 0);
+        } catch (error) {
+          show(error.message, "error");
+        }
+      }
+
+      async function review(item, approve, box) {
+        if (!approve && !confirm("Reject the application of " + item.name + "?")) return;
+
+        box.querySelectorAll("button").forEach((button) => { button.disabled = true; });
+        message.className = "alert hidden";
+
+        try {
+          await callApi("PATCH", "/api/admin/volunteers/" + item.id + "/review?approve=" + approve);
+          await load();
+          show(item.name + (approve ? " was approved." : " was rejected."), "success");
+        } catch (error) {
+          await load();   // for example "already reviewed": show the fresh list
+          show(error.message, "error");
+        }
+      }
+
+      load();
+    }
+  </script>
+</body>
+</html>

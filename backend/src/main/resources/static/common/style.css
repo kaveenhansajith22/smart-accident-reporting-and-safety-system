@@ -107,3 +107,21 @@ a { color: var(--blue); }
   .content { padding: 1rem; }
   h1 { font-size: 1.5rem; }
 }
+/* ---------- Added for the admin pages ---------- */
+.alert-success { background: #ecfdf3; color: #15803d; border: 1px solid #bbf7d0; }
+.btn-secondary { background: #fff; color: var(--navy); border: 1px solid var(--border); }
+.btn-secondary:hover:not(:disabled) { background: var(--bg); }
+.btn-small { padding: 0.4rem 0.75rem; font-size: 0.85rem; }
+.page-head { margin-bottom: 1.25rem; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; }
+.link-card { display: block; text-decoration: none; color: inherit; }
+.link-card:hover { border-color: var(--blue); }
+.stat { font-size: 2rem; font-weight: 700; color: var(--navy); }
+.actions { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.sidebar .brand { color: #fff; margin-bottom: 1.5rem; }
+.table-wrap { overflow-x: auto; }
+.table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.table th { text-align: left; padding: 0.6rem 0.75rem; font-size: 0.75rem; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--border); }
+.table td { padding: 0.75rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+@media (max-width: 600px) { .grid-2 { grid-template-columns: 1fr; } }
