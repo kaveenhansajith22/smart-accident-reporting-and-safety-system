@@ -1,10 +1,37 @@
 package com.accident.system.dispatch;
 
+import java.time.LocalDateTime;
+
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.accident.system.entity.ServiceNeed;
+import com.accident.system.enums.NeedStatus;
+import com.accident.system.enums.ServiceType;
 
-// Spring builds the implementation for us: save(), findById(), findAll() come for free.
-// The atomic "accept" update will be added here later.
 public interface ServiceNeedRepository extends JpaRepository<ServiceNeed, Long> {
+
+    // One statement = check and write together. Returns how many rows changed:
+    // 1 = you won the slot, 0 = someone else was first (or the type is not needed).
+    // Parameters are bound by name (:x), so this is safe from SQL injection.
+    @Transactional
+    @Modifying(clearAutomatically = true)
+    @Query("""
+            UPDATE ServiceNeed n
+               SET n.status = :accepted,
+                   n.acceptedByServiceId = :serviceId,
+                   n.acceptedAt = :now
+             WHERE n.accidentId = :accidentId
+               AND n.serviceType = :type
+               AND n.status = :waiting
+            """)
+    int claim(@Param("accidentId") Long accidentId,
+              @Param("type") ServiceType type,
+              @Param("serviceId") Long serviceId,
+              @Param("now") LocalDateTime now,
+              @Param("accepted") NeedStatus accepted,
+              @Param("waiting") NeedStatus waiting);
 }
