@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Service dashboard</title>
+  <link rel="stylesheet" href="/common/style.css">
+</head>
+<body>
+  <h1>Service dashboard</h1>
+  <p id="who"></p>
+  <p><strong>Call 1990</strong> is still the official ambulance line. This page only supports it.</p>
+  <button id="logout">Log out</button>
+
+  <h2>Waiting cases</h2>
+  <p id="message"></p>
+  <ul id="pending"></ul>
+
+  <!-- Order matters: auth.js first, then api.js -->
+  <script src="/common/auth.js"></script>
+  <script src="/common/api.js"></script>
+  <script>
+    // Only SERVICE users may stay here. Otherwise A's helper redirects.
+    const user = Auth.requireRole("SERVICE");
+
+    if (user) {
+      document.getElementById("who").textContent = "Logged in as " + user.name;
+      document.getElementById("logout").addEventListener("click", Auth.logout);
+      loadPending();
+      // Simple catch-up until live WebSocket alerts exist (future work with D)
+      setInterval(loadPending, 15000);
+    }
+
+    async function loadPending() {
+      const list = document.getElementById("pending");
+      const message = document.getElementById("message");
+      try {
+        const cases = await callApi("GET", "/api/services/me/pending");
+        list.replaceChildren();               // clear the old list
+        message.textContent = cases.length === 0 ? "No waiting cases." : "";
+        for (const c of cases) {
+          const item = document.createElement("li");
+          // textContent = plain text, never HTML
+          item.textContent = "Accident #" + c.accidentId + " | " + c.type + " | "
+            + c.severity + " | " + c.distanceKm + " km away | " + (c.description || "");
+          list.appendChild(item);
+        }
+      } catch (e) {
+        message.textContent = e.message;
+      }
+    }
+  </script>
+</body>
+</html>
