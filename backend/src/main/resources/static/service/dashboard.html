@@ -12,6 +12,8 @@
   <p id="who"></p>
   <p><strong>Call 1990</strong> is still the official ambulance line. This page only supports it.</p>
   <button id="logout">Log out</button>
+  <button id="startShift">Start shift</button>
+  <span id="shiftState">Shift not started: no sound alerts.</span>
 
   <p id="message"></p>
   <div id="map" style="height: 320px; margin: 12px 0;"></div>
@@ -68,6 +70,70 @@
       item.appendChild(document.createTextNode(" "));
     }
 
+        // ---- Shift, sound and tab flashing ----
+    let audioContext = null;       // created only after a click (browser rule)
+    let shiftStarted = false;
+    const seenCases = new Set();   // accident ids we already know about
+    let firstLoadDone = false;
+    let flashTimer = null;
+    const originalTitle = document.title;
+
+    function beep() {
+      if (!audioContext) return;
+      const oscillator = audioContext.createOscillator();
+      const gain = audioContext.createGain();
+      oscillator.frequency.value = 880;      // a high, noticeable tone
+      gain.gain.value = 0.2;                 // not too loud
+      oscillator.connect(gain);
+      gain.connect(audioContext.destination);
+      oscillator.start();
+      oscillator.stop(audioContext.currentTime + 0.4);
+    }
+
+    function startFlashing() {
+      if (flashTimer) return;
+      let on = false;
+      flashTimer = setInterval(() => {
+        on = !on;
+        document.title = on ? "NEW CASE!" : originalTitle;
+      }, 800);
+    }
+
+    function stopFlashing() {
+      if (flashTimer) { clearInterval(flashTimer); flashTimer = null; }
+      document.title = originalTitle;
+    }
+
+    // Stop flashing when the person comes back to the tab
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) stopFlashing();
+    });
+
+    // Called with the list of waiting cases after every refresh
+    function checkForNewCases(cases) {
+      let hasNew = false;
+      for (const c of cases) {
+        if (!seenCases.has(c.accidentId)) {
+          seenCases.add(c.accidentId);
+          hasNew = true;
+        }
+      }
+      // The very first load only records what is already there
+      if (firstLoadDone && hasNew && shiftStarted) {
+        beep();
+        if (document.hidden) startFlashing();
+      }
+      firstLoadDone = true;
+    }
+
+    document.getElementById("startShift").addEventListener("click", () => {
+      audioContext = new (window.AudioContext || window.webkitAudioContext)();
+      shiftStarted = true;
+      beep();   // short test beep so the person knows sound works
+      document.getElementById("startShift").disabled = true;
+      document.getElementById("shiftState").textContent = "Shift started: sound alerts on.";
+    });
+
     if (user) {
       document.getElementById("who").textContent = "Logged in as " + user.name;
       document.getElementById("logout").addEventListener("click", Auth.logout);
@@ -106,6 +172,7 @@
     async function loadPending() {
       try {
         const cases = await callApi("GET", "/api/services/me/pending");
+        checkForNewCases(cases);
         const list = document.getElementById("pending");
         list.replaceChildren();
         if (cases.length === 0) {
