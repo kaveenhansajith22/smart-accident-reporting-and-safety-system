@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Service dashboard</title>
   <link rel="stylesheet" href="/common/style.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 </head>
 <body>
   <h1>Service dashboard</h1>
@@ -13,6 +14,7 @@
   <button id="logout">Log out</button>
 
   <p id="message"></p>
+  <div id="map" style="height: 320px; margin: 12px 0;"></div>
 
   <h2>Waiting cases</h2>
   <ul id="pending"></ul>
@@ -20,6 +22,7 @@
   <h2>My cases</h2>
   <ul id="mine"></ul>
 
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="/common/auth.js"></script>
   <script src="/common/api.js"></script>
   <script>
@@ -31,6 +34,39 @@
       ON_THE_WAY: { status: "ARRIVED", label: "Arrived" },
       ARRIVED: { status: "DONE", label: "Done" },
     };
+
+        // Negombo area, the same as our demo units
+    const map = L.map("map").setView([7.21, 79.84], 12);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: "&copy; OpenStreetMap contributors",
+    }).addTo(map);
+    let marker = null;
+
+    function showOnMap(c) {
+      if (marker) marker.remove();
+      marker = L.marker([c.latitude, c.longitude]).addTo(map);
+      marker.bindPopup("Accident #" + c.accidentId);   // plain text, not HTML from the server
+      map.setView([c.latitude, c.longitude], 15);
+      marker.openPopup();
+    }
+
+    function directionsLink(c) {
+      const link = document.createElement("a");
+      link.textContent = "Directions";
+      link.href = "https://www.google.com/maps/dir/?api=1&destination=" + c.latitude + "," + c.longitude;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";   // do not give the new tab access to this page
+      return link;
+    }
+
+    // Adds "Show on map" and "Directions" after a case's text
+    function addMapTools(item, c) {
+      item.appendChild(makeButton("Show on map", async () => showOnMap(c)));
+      item.appendChild(document.createTextNode(" "));
+      item.appendChild(directionsLink(c));
+      item.appendChild(document.createTextNode(" "));
+    }
 
     if (user) {
       document.getElementById("who").textContent = "Logged in as " + user.name;
@@ -80,6 +116,7 @@
         for (const c of cases) {
           const item = document.createElement("li");
           item.textContent = describe(c) + " ";
+          addMapTools(item, c);
           item.appendChild(makeButton("Accept", () =>
             callApi("PATCH", "/api/accidents/" + c.accidentId + "/accept")));
           list.appendChild(item);
@@ -102,6 +139,7 @@
         for (const c of cases) {
           const item = document.createElement("li");
           item.textContent = describe(c) + " | status: " + c.status + " ";
+          addMapTools(item, c);
           const next = NEXT_STEP[c.status];
           if (next) {
             item.appendChild(makeButton(next.label, () =>
