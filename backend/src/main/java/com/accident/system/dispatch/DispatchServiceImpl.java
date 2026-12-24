@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.HashSet;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,6 +17,7 @@ import com.accident.system.entity.Notification;
 import com.accident.system.entity.ServiceNeed;
 import com.accident.system.enums.NeedStatus;
 import com.accident.system.enums.ServiceType;
+import com.accident.system.report.AccidentRepository;
 
 @Service
 public class DispatchServiceImpl implements DispatchService {
@@ -24,16 +26,19 @@ public class DispatchServiceImpl implements DispatchService {
     private final ServiceNeedRepository needRepository;
     private final NotificationRepository notificationRepository;
     private final ServiceAlertSender alertSender;
+    private final AccidentRepository accidentRepository;
 
     // Spring passes all four in (dependency injection).
-    public DispatchServiceImpl(NearbyServiceFinder finder,
+        public DispatchServiceImpl(NearbyServiceFinder finder,
                                ServiceNeedRepository needRepository,
                                NotificationRepository notificationRepository,
-                               ServiceAlertSender alertSender) {
+                               ServiceAlertSender alertSender,
+                               AccidentRepository accidentRepository) {
         this.finder = finder;
         this.needRepository = needRepository;
         this.notificationRepository = notificationRepository;
         this.alertSender = alertSender;
+        this.accidentRepository = accidentRepository;
     }
 
     // @Transactional: if something fails halfway, the saved rows are rolled back,
@@ -62,10 +67,35 @@ public class DispatchServiceImpl implements DispatchService {
         return alertedPerType;
     }
 
-    @Override
+        @Override
+    @Transactional
     public void escalate(Long accidentId) {
-        // Future work: a later step. A's timer will call this.
-        throw new UnsupportedOperationException("escalate is not built yet");
+        Accident accident = accidentRepository.findById(accidentId).orElse(null);
+        if (accident == null) {
+            return;
+        }
+
+        // Everyone already alerted for this accident (we only know them by service id).
+        Set<Long> alreadyAlerted = new HashSet<>();
+        for (Notification n : notificationRepository.findByAccidentId(accidentId)) {
+            alreadyAlerted.add(n.getServiceId());
+        }
+
+        for (ServiceNeed need : needRepository.findByAccidentId(accidentId)) {
+            // Only needs nobody has accepted.
+            if (need.getStatus() != NeedStatus.WAITING) {
+                continue;
+            }
+            List<ServiceDistance> wider = finder.findWider(need.getServiceType(),
+                    accident.getLatitude(), accident.getLongitude(), alreadyAlerted);
+            for (ServiceDistance candidate : wider) {
+                Long serviceId = candidate.service().getId();
+                alertSender.alert(serviceId,
+                        buildPayload(accident, need.getServiceType(), candidate.distanceKm()));
+                logNotification(serviceId, accidentId);
+                alreadyAlerted.add(serviceId);
+            }
+        }
     }
 
     private void saveNeed(Accident accident, ServiceType type) {

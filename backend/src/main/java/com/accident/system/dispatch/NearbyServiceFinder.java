@@ -3,6 +3,7 @@ package com.accident.system.dispatch;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 
 import org.springframework.stereotype.Component;
 
@@ -39,6 +40,12 @@ public class NearbyServiceFinder {
         return selectNearest(repository.findAll(), type, latitude, longitude);
     }
 
+    // Escalation: only 25 km and 50 km, and never services we already alerted.
+    public List<ServiceDistance> findWider(ServiceType type, double latitude, double longitude,
+                                           Set<Long> alreadyAlerted) {
+        return selectWider(repository.findAll(), type, latitude, longitude, alreadyAlerted);
+    }
+
     // Static and database-free, so a unit test can call it with a hand-made list.
     static List<ServiceDistance> selectNearest(List<EmergencyService> all,
                                                ServiceType type,
@@ -71,6 +78,36 @@ public class NearbyServiceFinder {
         }
 
         // Nobody within 50 km.
+        return new ArrayList<>();
+    }
+
+    static List<ServiceDistance> selectWider(List<EmergencyService> all,
+                                             ServiceType type,
+                                             double latitude,
+                                             double longitude,
+                                             Set<Long> alreadyAlerted) {
+        List<ServiceDistance> candidates = new ArrayList<>();
+        for (EmergencyService service : all) {
+            if (service.getType() == type && service.isAvailable()
+                    && !alreadyAlerted.contains(service.getId())) {
+                double km = DistanceUtil.distanceKm(latitude, longitude,
+                        service.getLatitude(), service.getLongitude());
+                candidates.add(new ServiceDistance(service, km));
+            }
+        }
+        candidates.sort(Comparator.comparingDouble(ServiceDistance::distanceKm));
+
+        for (double radius : new double[] {25.0, 50.0}) {
+            List<ServiceDistance> inside = new ArrayList<>();
+            for (ServiceDistance candidate : candidates) {
+                if (candidate.distanceKm() <= radius) {
+                    inside.add(candidate);
+                }
+            }
+            if (!inside.isEmpty()) {
+                return inside.subList(0, Math.min(MAX_SERVICES, inside.size()));
+            }
+        }
         return new ArrayList<>();
     }
 }
