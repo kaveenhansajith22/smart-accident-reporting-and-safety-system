@@ -18,6 +18,7 @@ import com.accident.system.entity.Accident;
 import com.accident.system.entity.ServiceNeed;
 import com.accident.system.enums.AccidentStatus;
 import com.accident.system.enums.NeedStatus;
+import com.accident.system.enums.ServiceType;
 import com.accident.system.report.AccidentRepository;
 
 class StatusServiceTest {
@@ -25,17 +26,20 @@ class StatusServiceTest {
     private ServiceNeedRepository needRepository;
     private AccidentRepository accidentRepository;
     private StatusService statusService;
+    private PublicAlertSender publicSender;
 
     @BeforeEach
     void setUp() {
         needRepository = mock(ServiceNeedRepository.class);
         accidentRepository = mock(AccidentRepository.class);
-        statusService = new StatusService(needRepository, accidentRepository);
+        publicSender = mock(PublicAlertSender.class);
+        statusService = new StatusService(needRepository, accidentRepository, publicSender);
     }
 
     private ServiceNeed need(NeedStatus status) {
         ServiceNeed n = new ServiceNeed();
         n.setStatus(status);
+        n.setServiceType(ServiceType.AMBULANCE);   // the public message needs a type
         return n;
     }
 
@@ -108,5 +112,14 @@ class StatusServiceTest {
         statusService.update(1L, 5L, NeedStatus.DONE);
 
         verify(accidentRepository, never()).save(any());
+    }
+
+    @Test
+    void successfulUpdateSendsPublicNeedUpdate() {
+        serviceOwns(need(NeedStatus.ACCEPTED));
+
+        statusService.update(1L, 5L, NeedStatus.ON_THE_WAY);
+
+        verify(publicSender).send(any());
     }
 }

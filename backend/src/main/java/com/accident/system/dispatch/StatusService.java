@@ -2,6 +2,7 @@ package com.accident.system.dispatch;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,11 +20,14 @@ public class StatusService {
 
     private final ServiceNeedRepository needRepository;
     private final AccidentRepository accidentRepository;
+    private final PublicAlertSender publicSender;
 
     public StatusService(ServiceNeedRepository needRepository,
-                         AccidentRepository accidentRepository) {
+                         AccidentRepository accidentRepository,
+                         PublicAlertSender publicSender) {
         this.needRepository = needRepository;
         this.accidentRepository = accidentRepository;
+        this.publicSender = publicSender;
     }
 
     @Transactional
@@ -49,6 +53,9 @@ public class StatusService {
         }
         needRepository.save(need);
 
+        publicSender.send(Map.of("event", "need_update", "id", accidentId,
+            "serviceType", need.getServiceType(), "status", NeedStatus.DONE));
+
         if (newStatus == NeedStatus.DONE) {
             resolveAccidentIfAllDone(accidentId, now);
         }
@@ -73,6 +80,8 @@ public class StatusService {
             accident.setStatus(AccidentStatus.RESOLVED);
             accident.setResolvedAt(now);
             accidentRepository.save(accident);
+            publicSender.send(Map.of("event", "status_update", "id", accidentId,
+                "status", AccidentStatus.RESOLVED));
         }
     }
 }

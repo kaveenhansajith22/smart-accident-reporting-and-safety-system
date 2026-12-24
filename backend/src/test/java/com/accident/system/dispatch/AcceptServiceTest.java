@@ -10,6 +10,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.times;
 
 import java.util.Optional;
 
@@ -30,13 +32,16 @@ class AcceptServiceTest {
     private EmergencyServiceRepository serviceRepository;
     private AccidentRepository accidentRepository;
     private AcceptService acceptService;
+    private PublicAlertSender publicSender;
 
     @BeforeEach
     void setUp() {
         needRepository = mock(ServiceNeedRepository.class);
         serviceRepository = mock(EmergencyServiceRepository.class);
         accidentRepository = mock(AccidentRepository.class);
-        acceptService = new AcceptService(needRepository, serviceRepository, accidentRepository);
+        publicSender = mock(PublicAlertSender.class);
+        acceptService = new AcceptService(needRepository, serviceRepository,
+                accidentRepository, publicSender);
 
         // Service 5 is an ambulance unit.
         EmergencyService ambulance = new EmergencyService();
@@ -80,5 +85,17 @@ class AcceptServiceTest {
         when(serviceRepository.findById(99L)).thenReturn(Optional.empty());
 
         assertThrows(IllegalArgumentException.class, () -> acceptService.accept(1L, 99L));
+    }
+
+    @Test
+    void winnerSendsPublicNeedUpdateAndLoserSendsNothing() {
+        when(needRepository.claim(any(), any(), any(), any(), any(), any())).thenReturn(1, 0);
+        when(accidentRepository.findById(1L)).thenReturn(Optional.of(new Accident()));
+
+        acceptService.accept(1L, 5L);   // wins
+        acceptService.accept(1L, 5L);   // loses
+
+        verify(publicSender, times(1)).send(argThat(m -> m instanceof java.util.Map<?, ?> map
+                && "need_update".equals(map.get("event"))));
     }
 }

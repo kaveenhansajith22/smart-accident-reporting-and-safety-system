@@ -1,6 +1,7 @@
 package com.accident.system.dispatch;
 
 import java.time.LocalDateTime;
+import java.util.Map;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,13 +19,16 @@ public class AcceptService {
     private final ServiceNeedRepository needRepository;
     private final EmergencyServiceRepository serviceRepository;
     private final AccidentRepository accidentRepository;
+    private final PublicAlertSender publicSender;
 
     public AcceptService(ServiceNeedRepository needRepository,
                          EmergencyServiceRepository serviceRepository,
-                         AccidentRepository accidentRepository) {
+                         AccidentRepository accidentRepository,
+                         PublicAlertSender publicSender) {
         this.needRepository = needRepository;
         this.serviceRepository = serviceRepository;
         this.accidentRepository = accidentRepository;
+        this.publicSender = publicSender;
     }
 
     /** @return true if this service won the slot, false if it was taken or not needed */
@@ -45,7 +49,13 @@ public class AcceptService {
         if (accident != null && accident.getStatus() == AccidentStatus.REPORTED) {
             accident.setStatus(AccidentStatus.IN_PROGRESS);
             accidentRepository.save(accident);
+            publicSender.send(Map.of("event", "status_update", "id", accidentId,
+            "status", AccidentStatus.IN_PROGRESS));
         }
+
+        publicSender.send(Map.of("event", "need_update", "id", accidentId,
+            "serviceType", service.getType(), "status", NeedStatus.ACCEPTED));
+
         return true;
     }
 }
