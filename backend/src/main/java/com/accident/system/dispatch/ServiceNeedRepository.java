@@ -42,4 +42,10 @@ public interface ServiceNeedRepository extends JpaRepository<ServiceNeed, Long> 
 
     // All needs of one accident, used to decide if the whole accident is resolved.
     List<ServiceNeed> findByAccidentId(Long accidentId);
+
+        // Needs of one service type in one status, e.g. all WAITING ambulance needs.
+    List<ServiceNeed> findByServiceTypeAndStatus(ServiceType serviceType, NeedStatus status);
+
+    // Everything one service accepted, newest first.
+    List<ServiceNeed> findByAcceptedByServiceIdOrderByAcceptedAtDesc(Long serviceId);
 }
