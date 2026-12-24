@@ -1,6 +1,8 @@
 package com.accident.system.dispatch;
 
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -34,4 +36,10 @@ public interface ServiceNeedRepository extends JpaRepository<ServiceNeed, Long> 
               @Param("now") LocalDateTime now,
               @Param("accepted") NeedStatus accepted,
               @Param("waiting") NeedStatus waiting);
+
+    // "Which need did THIS service accept for THIS accident?" Empty means it is not theirs.
+    Optional<ServiceNeed> findByAccidentIdAndAcceptedByServiceId(Long accidentId, Long serviceId);
+
+    // All needs of one accident, used to decide if the whole accident is resolved.
+    List<ServiceNeed> findByAccidentId(Long accidentId);
 }
