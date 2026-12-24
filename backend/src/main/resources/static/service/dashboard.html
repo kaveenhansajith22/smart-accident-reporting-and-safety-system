@@ -5,25 +5,49 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Service dashboard</title>
   <link rel="stylesheet" href="/common/style.css">
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <style>
+    /* Only what A's stylesheet does not have. Colours come from A's variables. */
+    #map { height: 320px; border-radius: var(--radius); border: 1px solid var(--border); }
+    .case-title { font-weight: 600; color: var(--navy); }
+  </style>
 </head>
 <body>
-  <h1>Service dashboard</h1>
-  <p id="who"></p>
-  <p><strong>Call 1990</strong> is still the official ambulance line. This page only supports it.</p>
-  <button id="logout">Log out</button>
-  <button id="startShift">Start shift</button>
-  <span id="shiftState">Shift not started: no sound alerts.</span>
+  <header class="topbar">
+    <strong>Service dashboard</strong>
+    <div class="actions">
+      <span id="who" class="muted"></span>
+      <button id="logout" class="btn btn-secondary btn-small">Log out</button>
+    </div>
+  </header>
 
-  <p id="message"></p>
-  <div id="map" style="height: 320px; margin: 12px 0;"></div>
+  <main class="container stack" style="padding-top: 1.5rem; padding-bottom: 3rem;">
+    <div class="alert alert-info">
+      <strong>Call 1990</strong> is still the official ambulance line. This page only supports it.
+    </div>
 
-  <h2>Waiting cases</h2>
-  <ul id="pending"></ul>
+    <div class="actions">
+      <button id="startShift" class="btn btn-primary btn-small">Start shift</button>
+      <span id="shiftState" class="muted">Shift not started: no sound alerts.</span>
+    </div>
+    <p id="updated" class="muted"></p>
 
-  <h2>My cases</h2>
-  <ul id="mine"></ul>
+    <div id="message" class="alert alert-error hidden" role="status"></div>
 
+    <div id="map"></div>
+
+    <section class="stack">
+      <h2 id="pendingTitle">Waiting cases</h2>
+      <div id="pending" class="stack"></div>
+    </section>
+
+    <section class="stack">
+      <h2 id="mineTitle">My cases</h2>
+      <div id="mine" class="stack"></div>
+    </section>
+  </main>
+
+  <!-- Order matters: Leaflet, then auth.js, then api.js, then our code -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="/common/auth.js"></script>
   <script src="/common/api.js"></script>
@@ -37,7 +61,16 @@
       ARRIVED: { status: "DONE", label: "Done" },
     };
 
-        // Negombo area, the same as our demo units
+    // Which of A's badge classes to use for each need status (same colours as the public map)
+    const BADGE_CLASS = {
+      WAITING: "badge-waiting",
+      ACCEPTED: "badge-progress",
+      ON_THE_WAY: "badge-progress",
+      ARRIVED: "badge-progress",
+      DONE: "badge-resolved",
+    };
+
+    // ---- Map ----
     const map = L.map("map").setView([7.21, 79.84], 12);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19,
@@ -48,29 +81,22 @@
     function showOnMap(c) {
       if (marker) marker.remove();
       marker = L.marker([c.latitude, c.longitude]).addTo(map);
-      marker.bindPopup("Accident #" + c.accidentId);   // plain text, not HTML from the server
+      marker.bindPopup("Accident #" + c.accidentId);   // plain text, not server HTML
       map.setView([c.latitude, c.longitude], 15);
       marker.openPopup();
     }
 
     function directionsLink(c) {
       const link = document.createElement("a");
+      link.className = "btn btn-secondary btn-small";
       link.textContent = "Directions";
       link.href = "https://www.google.com/maps/dir/?api=1&destination=" + c.latitude + "," + c.longitude;
       link.target = "_blank";
-      link.rel = "noopener noreferrer";   // do not give the new tab access to this page
+      link.rel = "noopener noreferrer";   // new tab gets no access to this page
       return link;
     }
 
-    // Adds "Show on map" and "Directions" after a case's text
-    function addMapTools(item, c) {
-      item.appendChild(makeButton("Show on map", async () => showOnMap(c)));
-      item.appendChild(document.createTextNode(" "));
-      item.appendChild(directionsLink(c));
-      item.appendChild(document.createTextNode(" "));
-    }
-
-        // ---- Shift, sound and tab flashing ----
+    // ---- Shift, sound and tab flashing ----
     let audioContext = null;       // created only after a click (browser rule)
     let shiftStarted = false;
     const seenCases = new Set();   // accident ids we already know about
@@ -82,8 +108,8 @@
       if (!audioContext) return;
       const oscillator = audioContext.createOscillator();
       const gain = audioContext.createGain();
-      oscillator.frequency.value = 880;      // a high, noticeable tone
-      gain.gain.value = 0.2;                 // not too loud
+      oscillator.frequency.value = 880;
+      gain.gain.value = 0.2;
       oscillator.connect(gain);
       gain.connect(audioContext.destination);
       oscillator.start();
@@ -104,12 +130,10 @@
       document.title = originalTitle;
     }
 
-    // Stop flashing when the person comes back to the tab
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden) stopFlashing();
     });
 
-    // Called with the list of waiting cases after every refresh
     function checkForNewCases(cases) {
       let hasNew = false;
       for (const c of cases) {
@@ -134,89 +158,122 @@
       document.getElementById("shiftState").textContent = "Shift started: sound alerts on.";
     });
 
-    if (user) {
-      document.getElementById("who").textContent = "Logged in as " + user.name;
-      document.getElementById("logout").addEventListener("click", Auth.logout);
-      refresh();
-      // Simple catch-up until live WebSocket alerts exist (future work with D)
-      setInterval(refresh, 15000);
+    // ---- Page building helpers (all server text goes in with textContent) ----
+    function showMessage(text) {
+      const box = document.getElementById("message");
+      box.textContent = text;
+      box.classList.toggle("hidden", !text);   // A's .hidden class
     }
 
-    function refresh() {
-      loadPending();
-      loadMine();
-    }
-
-    function describe(c) {
-      return "Accident #" + c.accidentId + " | " + c.type + " | " + c.severity
-        + " | " + c.distanceKm + " km away | " + (c.description || "");
-    }
-
-    function makeButton(label, onClick) {
+    function makeButton(label, onClick, refreshAfter = true, style = "btn-primary") {
       const button = document.createElement("button");
+      button.className = "btn btn-small " + style;
       button.textContent = label;
       button.addEventListener("click", async () => {
         button.disabled = true;               // stop double clicks
         try {
           await onClick();
-          document.getElementById("message").textContent = "";
+          showMessage("");
         } catch (e) {
-          // For example 409: someone else was faster
-          document.getElementById("message").textContent = e.message;
+          showMessage(e.message);             // for example 409: someone was faster
         }
-        refresh();
+        if (refreshAfter) refresh();
+        else button.disabled = false;
       });
       return button;
     }
 
+    function line(className, text) {
+      const el = document.createElement("div");
+      el.className = className;
+      el.textContent = text;
+      return el;
+    }
+
+    function emptyNote(text) {
+      const p = document.createElement("p");
+      p.className = "muted";
+      p.textContent = text;
+      return p;
+    }
+
+    // One card per case. extraButton is optional (Accept or the next status step).
+    function buildCard(c, extraButton) {
+      const card = document.createElement("div");
+      card.className = "card stack";
+
+      const title = line("case-title", "Accident #" + c.accidentId + " - " + c.type + " - " + c.severity + " ");
+      const badge = document.createElement("span");
+      badge.className = "badge " + (BADGE_CLASS[c.status] || "");
+      badge.textContent = c.status.replace("_", " ");
+      title.appendChild(badge);
+      card.appendChild(title);
+
+      card.appendChild(line("muted",
+        c.distanceKm + " km away | " + (c.injured ? "People injured" : "No injuries reported")));
+      if (c.description) card.appendChild(line("", c.description));
+
+      const actions = document.createElement("div");
+      actions.className = "actions";
+      if (extraButton) actions.appendChild(extraButton);
+      actions.appendChild(makeButton("Show on map", async () => showOnMap(c), false, "btn-secondary"));
+      actions.appendChild(directionsLink(c));
+      card.appendChild(actions);
+      return card;
+    }
+
+    // ---- Loading the two lists ----
     async function loadPending() {
       try {
         const cases = await callApi("GET", "/api/services/me/pending");
         checkForNewCases(cases);
-        const list = document.getElementById("pending");
-        list.replaceChildren();
-        if (cases.length === 0) {
-          const none = document.createElement("li");
-          none.textContent = "No waiting cases.";
-          list.appendChild(none);
-        }
+        const box = document.getElementById("pending");
+        box.replaceChildren();
+        document.getElementById("pendingTitle").textContent = "Waiting cases (" + cases.length + ")";
+        if (cases.length === 0) box.appendChild(emptyNote("No waiting cases right now."));
         for (const c of cases) {
-          const item = document.createElement("li");
-          item.textContent = describe(c) + " ";
-          addMapTools(item, c);
-          item.appendChild(makeButton("Accept", () =>
-            callApi("PATCH", "/api/accidents/" + c.accidentId + "/accept")));
-          list.appendChild(item);
+          const accept = makeButton("Accept", () =>
+            callApi("PATCH", "/api/accidents/" + c.accidentId + "/accept"));
+          box.appendChild(buildCard(c, accept));
         }
       } catch (e) {
-        document.getElementById("message").textContent = e.message;
+        showMessage(e.message);
       }
     }
 
     async function loadMine() {
       try {
         const cases = await callApi("GET", "/api/services/me/history");
-        const list = document.getElementById("mine");
-        list.replaceChildren();
-        if (cases.length === 0) {
-          const none = document.createElement("li");
-          none.textContent = "You have not accepted any case yet.";
-          list.appendChild(none);
-        }
+        const box = document.getElementById("mine");
+        box.replaceChildren();
+        document.getElementById("mineTitle").textContent = "My cases (" + cases.length + ")";
+        if (cases.length === 0) box.appendChild(emptyNote("You have not accepted any case yet."));
         for (const c of cases) {
-          const item = document.createElement("li");
-          item.textContent = describe(c) + " | status: " + c.status + " ";
-          addMapTools(item, c);
           const next = NEXT_STEP[c.status];
-          if (next) {
-            item.appendChild(makeButton(next.label, () =>
-              callApi("PATCH", "/api/accidents/" + c.accidentId + "/status?status=" + next.status)));
-          }
-          list.appendChild(item);
+          const step = next
+            ? makeButton(next.label, () =>
+                callApi("PATCH", "/api/accidents/" + c.accidentId + "/status?status=" + next.status))
+            : null;
+          box.appendChild(buildCard(c, step));
         }
       } catch (e) {
-        document.getElementById("message").textContent = e.message;
+        showMessage(e.message);
       }
+    }
+
+    function refresh() {
+      loadPending();
+      loadMine();
+      document.getElementById("updated").textContent =
+        "Last updated: " + new Date().toLocaleTimeString();
+    }
+
+    if (user) {
+      document.getElementById("who").textContent = "Logged in as " + user.name;
+      document.getElementById("logout").addEventListener("click", Auth.logout);
+      refresh();
+      // Simple catch-up until live WebSocket alerts exist (future work with D)
+      setInterval(refresh, 15000);
     }
   </script>
 </body>
