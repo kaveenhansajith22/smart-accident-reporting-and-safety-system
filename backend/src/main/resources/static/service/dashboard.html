@@ -12,41 +12,105 @@
   <p><strong>Call 1990</strong> is still the official ambulance line. This page only supports it.</p>
   <button id="logout">Log out</button>
 
-  <h2>Waiting cases</h2>
   <p id="message"></p>
+
+  <h2>Waiting cases</h2>
   <ul id="pending"></ul>
 
-  <!-- Order matters: auth.js first, then api.js -->
+  <h2>My cases</h2>
+  <ul id="mine"></ul>
+
   <script src="/common/auth.js"></script>
   <script src="/common/api.js"></script>
   <script>
-    // Only SERVICE users may stay here. Otherwise A's helper redirects.
     const user = Auth.requireRole("SERVICE");
+
+    // The next valid step for each status (same order as StatusService on the server)
+    const NEXT_STEP = {
+      ACCEPTED: { status: "ON_THE_WAY", label: "On the way" },
+      ON_THE_WAY: { status: "ARRIVED", label: "Arrived" },
+      ARRIVED: { status: "DONE", label: "Done" },
+    };
 
     if (user) {
       document.getElementById("who").textContent = "Logged in as " + user.name;
       document.getElementById("logout").addEventListener("click", Auth.logout);
-      loadPending();
+      refresh();
       // Simple catch-up until live WebSocket alerts exist (future work with D)
-      setInterval(loadPending, 15000);
+      setInterval(refresh, 15000);
+    }
+
+    function refresh() {
+      loadPending();
+      loadMine();
+    }
+
+    function describe(c) {
+      return "Accident #" + c.accidentId + " | " + c.type + " | " + c.severity
+        + " | " + c.distanceKm + " km away | " + (c.description || "");
+    }
+
+    function makeButton(label, onClick) {
+      const button = document.createElement("button");
+      button.textContent = label;
+      button.addEventListener("click", async () => {
+        button.disabled = true;               // stop double clicks
+        try {
+          await onClick();
+          document.getElementById("message").textContent = "";
+        } catch (e) {
+          // For example 409: someone else was faster
+          document.getElementById("message").textContent = e.message;
+        }
+        refresh();
+      });
+      return button;
     }
 
     async function loadPending() {
-      const list = document.getElementById("pending");
-      const message = document.getElementById("message");
       try {
         const cases = await callApi("GET", "/api/services/me/pending");
-        list.replaceChildren();               // clear the old list
-        message.textContent = cases.length === 0 ? "No waiting cases." : "";
+        const list = document.getElementById("pending");
+        list.replaceChildren();
+        if (cases.length === 0) {
+          const none = document.createElement("li");
+          none.textContent = "No waiting cases.";
+          list.appendChild(none);
+        }
         for (const c of cases) {
           const item = document.createElement("li");
-          // textContent = plain text, never HTML
-          item.textContent = "Accident #" + c.accidentId + " | " + c.type + " | "
-            + c.severity + " | " + c.distanceKm + " km away | " + (c.description || "");
+          item.textContent = describe(c) + " ";
+          item.appendChild(makeButton("Accept", () =>
+            callApi("PATCH", "/api/accidents/" + c.accidentId + "/accept")));
           list.appendChild(item);
         }
       } catch (e) {
-        message.textContent = e.message;
+        document.getElementById("message").textContent = e.message;
+      }
+    }
+
+    async function loadMine() {
+      try {
+        const cases = await callApi("GET", "/api/services/me/history");
+        const list = document.getElementById("mine");
+        list.replaceChildren();
+        if (cases.length === 0) {
+          const none = document.createElement("li");
+          none.textContent = "You have not accepted any case yet.";
+          list.appendChild(none);
+        }
+        for (const c of cases) {
+          const item = document.createElement("li");
+          item.textContent = describe(c) + " | status: " + c.status + " ";
+          const next = NEXT_STEP[c.status];
+          if (next) {
+            item.appendChild(makeButton(next.label, () =>
+              callApi("PATCH", "/api/accidents/" + c.accidentId + "/status?status=" + next.status)));
+          }
+          list.appendChild(item);
+        }
+      } catch (e) {
+        document.getElementById("message").textContent = e.message;
       }
     }
   </script>
