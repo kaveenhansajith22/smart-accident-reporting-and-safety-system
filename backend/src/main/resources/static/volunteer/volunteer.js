@@ -1,3 +1,4 @@
+<script src="/common/firstaid.js"></script>
 Auth.requireRole("CITIZEN"); // a volunteer is a citizen with an approved profile
 
 const element = (id) => document.getElementById(id);
@@ -89,11 +90,7 @@ async function accept() {
     element("directions").href = "https://www.google.com/maps/dir/?api=1&destination="
         + result.latitude + "," + result.longitude;
 
-    element("steps").replaceChildren(...result.firstAid.steps.map((step) => {
-        const item = document.createElement("li");
-        item.textContent = step;
-        return item;
-    }));
+    showFirstAid(element("firstAid"), result.firstAid);
     element("disclaimer").textContent = result.firstAid.disclaimer;
     showMessage("Accepted. Stay safe.");
 }
