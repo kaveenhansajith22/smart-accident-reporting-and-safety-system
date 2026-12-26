@@ -10,14 +10,22 @@ import org.springframework.web.socket.config.annotation.WebSocketHandlerRegistry
 public class WebSocketConfig implements WebSocketConfigurer {
 
     private final PublicSocketHandler publicHandler;
+    private final ServiceSocketHandler serviceHandler;
+    private final VolunteerSocketHandler volunteerHandler;
 
-    // Spring passes the handler in, so we don't create it ourselves
-    public WebSocketConfig(PublicSocketHandler publicHandler) {
+    // Spring passes the handlers in, so we don't create them ourselves
+    public WebSocketConfig(PublicSocketHandler publicHandler,
+            ServiceSocketHandler serviceHandler,
+            VolunteerSocketHandler volunteerHandler) {
         this.publicHandler = publicHandler;
+        this.serviceHandler = serviceHandler;
+        this.volunteerHandler = volunteerHandler;
     }
 
     @Override
     public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
         registry.addHandler(publicHandler, "/ws/public");
+        registry.addHandler(serviceHandler, "/ws/service");
+        registry.addHandler(volunteerHandler, "/ws/volunteer");
     }
 }
