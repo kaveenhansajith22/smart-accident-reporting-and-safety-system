@@ -1,28 +1,31 @@
 package com.accident.system.realtime;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import com.accident.system.repository.EmergencyServiceRepository;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.ObjectMapper;
 
 @Service
 public class AlertServiceImpl implements AlertService {
 
-    private static final Logger log = LoggerFactory.getLogger(AlertServiceImpl.class);
-
     private final PublicSocketHandler publicSocket;
     private final ServiceSocketHandler serviceSocket;
     private final VolunteerSocketHandler volunteerSocket;
     private final ObjectMapper objectMapper;
+    private final SmsSender smsSender;
+    private final EmergencyServiceRepository services;
 
     public AlertServiceImpl(PublicSocketHandler publicSocket,
             ServiceSocketHandler serviceSocket,
             VolunteerSocketHandler volunteerSocket,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            SmsSender smsSender,
+            EmergencyServiceRepository services) {
         this.publicSocket = publicSocket;
         this.serviceSocket = serviceSocket;
         this.volunteerSocket = volunteerSocket;
         this.objectMapper = objectMapper;
+        this.smsSender = smsSender;
+        this.services = services;
     }
 
     @Override
@@ -36,8 +39,9 @@ public class AlertServiceImpl implements AlertService {
         if (isServiceOnline(serviceId)) {
             serviceSocket.sendTo(serviceId, objectMapper.writeValueAsString(payload));
         } else {
-            // task 3 will send the simulated SMS here
-            log.info("Service {} is offline, alert not sent: {}", serviceId, payload);
+            // offline: send a simulated SMS to the service's phone instead
+            services.findById(serviceId).ifPresent(
+                    service -> smsSender.send(service.getPhone(), "New accident alert. Please open your dashboard."));
         }
     }
 
