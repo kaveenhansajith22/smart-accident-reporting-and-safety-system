@@ -50,3 +50,88 @@ Keep the form and any selected photo while the citizen decides.
 
 The warning is advisory. Simultaneous submissions can both pass the check
 before either report has been saved.
+
+
+## Dispatch and service side
+
+All four endpoints need a signed-in user with role SERVICE.
+Errors use the agreed format `{ "message": "..." }`.
+401 means not logged in. 403 means wrong role or not your case.
+
+### Accept a case
+
+Send `PATCH /api/accidents/{id}/accept` with no body. The service claims the
+need of its own type for that accident. The first service to press Accept wins,
+because the check and the write are one atomic database update.
+
+- HTTP 200 with `{"message":"You accepted this case"}`: you won the slot.
+- HTTP 409: someone was faster, or no waiting need of your type exists.
+  An unknown accident id also gives 409.
+
+The accident becomes IN_PROGRESS if it was REPORTED. A public `need_update`
+message is sent (and `status_update` if the accident status changed).
+
+### Update the status
+
+Send `PATCH /api/accidents/{id}/status?status=ON_THE_WAY`. Allowed values are
+`ON_THE_WAY`, `ARRIVED` and `DONE`, in this order only:
+ACCEPTED, ON_THE_WAY, ARRIVED, DONE.
+
+- HTTP 200: updated. `ARRIVED` stores `arrivedAt` and `DONE` stores `doneAt`.
+- HTTP 403: this case was not accepted by your service (or it has no accepted need).
+- HTTP 409: wrong order, for example ACCEPTED straight to DONE.
+- HTTP 400: unknown status value.
+
+When every need of the accident is DONE, the accident becomes RESOLVED.
+Public `need_update` messages are sent, and `status_update` when the accident
+becomes RESOLVED.
+
+### Pending and history
+
+`GET /api/services/me/pending` returns the waiting cases of the signed-in
+service's type, nearest first. RESOLVED and FALSE_ALARM accidents are left out.
+It is not limited by distance. Use it to catch up after reconnecting.
+
+`GET /api/services/me/history` returns the cases this service accepted,
+newest first.
+
+Each case looks like this. It never includes the reporter's id or name.
+`distanceKm` is measured from the service's own location.
+
+```json
+{
+  "accidentId": 12,
+  "serviceNeeded": "AMBULANCE",
+  "status": "WAITING",
+  "type": "COLLISION",
+  "severity": "SERIOUS",
+  "injured": true,
+  "description": "text",
+  "latitude": 7.209,
+  "longitude": 79.839,
+  "distanceKm": 1.2,
+  "acceptedAt": null,
+  "doneAt": null
+}
+```
+
+### Dispatch rules
+
+- AMBULANCE if injured, or severity is SERIOUS or CRITICAL.
+- FIRE if the type is FIRE or ROLLOVER.
+- POLICE if the type is COLLISION, PEDESTRIAN, ROLLOVER or MOTORCYCLE,
+  or severity is CRITICAL.
+- If nothing matches, POLICE.
+
+The search tries 10 km, then 25 km, then 50 km, and stops at the first radius
+that finds an available service. It alerts up to 3 nearest per type.
+Escalation only covers needs still WAITING, uses 25 km then 50 km, and skips
+services that were already alerted.
+
+### Live messages
+
+Dispatch sends a `new_accident` alert to each chosen service, and accept and
+status changes send `need_update` and `status_update` to the public map.
+Delivery (WebSocket, with the SMS fallback) is handled by `AlertService`
+(see the realtime section). The dashboard also reloads pending cases every
+15 seconds, so nothing is missed while disconnected.
