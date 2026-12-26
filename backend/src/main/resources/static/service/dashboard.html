@@ -7,44 +7,116 @@
   <link rel="stylesheet" href="/common/style.css">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <style>
-    /* Only what A's stylesheet does not have. Colours come from A's variables. */
-    #map { height: 320px; border-radius: var(--radius); border: 1px solid var(--border); }
-    .case-title { font-weight: 600; color: var(--navy); }
+    /* Match the citizen page look (green RoadSafe header, white cards) */
+    :root { --sd-green: #006f60; --sd-line: #d7e2df; --sd-red: #af2736; }
+    body { background: #f2f6f5; color: #192f36; }
+
+    .sd-header { display: flex; align-items: center; gap: 16px; padding: 16px max(5%, (100% - 1320px) / 2);
+      background: #fff; border-bottom: 1px solid var(--sd-line); }
+    .sd-brand { display: flex; align-items: center; gap: 9px; font-size: 22px; font-weight: 700;
+      letter-spacing: -1px; color: #192f36; }
+    .sd-nav { margin-left: auto; display: flex; align-items: center; gap: 24px; }
+    .sd-nav a { color: #52696f; font-weight: 650; text-decoration: none; padding: 6px 0;
+      border-bottom: 2px solid transparent; }
+    .sd-nav a.sd-current { color: var(--sd-green); border-color: currentColor; }
+    .sd-call { background: var(--sd-red); color: #fff; font-weight: 650; text-decoration: none;
+      border-radius: 9px; padding: 11px 15px; margin-left: 14px; }
+    .sd-call:hover { filter: brightness(.93); }
+
+    .sd-main { width: min(90%, 1320px); margin: 32px auto; }
+    .sd-eyebrow { font-weight: 750; letter-spacing: 1.7px; font-size: 11px; color: var(--sd-green); }
+    .sd-main h1 { font-size: clamp(26px, 4vw, 38px); letter-spacing: -1.5px; color: #192f36; margin: 4px 0 8px; }
+    .sd-main h2 { font-size: 19px; letter-spacing: -.4px; color: #192f36; margin: 0 0 12px; }
+    .sd-notice { font-size: 14px; color: #4c646a; margin: 0 0 22px; }
+
+    .sd-layout { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(340px, 1fr);
+      align-items: start; gap: 22px; }
+    .sd-card { border: 1px solid var(--sd-line); border-radius: 16px; background: #fff; padding: 22px;
+      box-shadow: 0 5px 18px #14363508; }
+    .sd-mapcard { padding: 0; overflow: hidden; position: sticky; top: 14px; }
+    #map { height: clamp(370px, 62vh, 730px); background: #dce8e5; }
+    .sd-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 15px; font-size: 13px; }
+    .sd-legend span:first-child { color: #a82031; }
+    .sd-legend span:nth-child(2) { color: #9e5100; }
+    .sd-legend #updated { margin-left: auto; color: #4c646a; }
+
+    .sd-shift { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 18px; }
+    .sd-btn { cursor: pointer; font: 650 15px system-ui, sans-serif; background: #fff; color: var(--sd-green);
+      border: 1px solid var(--sd-line); border-radius: 9px; padding: 11px 15px; text-decoration: none;
+      display: inline-block; }
+    .sd-btn:hover:not(:disabled) { filter: brightness(.93); }
+    .sd-btn:disabled { opacity: .6; cursor: not-allowed; }
+    .sd-primary { background: var(--sd-green); color: #fff; border-color: transparent; }
+
+    .sd-error { padding: 12px; background: #fff4d9; border-radius: 10px; color: #684616; margin-bottom: 16px; }
+    .sd-error:empty { display: none; }
+    .sd-muted { color: #4c646a; }
+
+    .sd-case { border-top: 1px solid var(--sd-line); margin-top: 16px; padding-top: 16px; }
+    .sd-case-title { font-size: 17px; font-weight: 650; margin: 0 0 4px; }
+    .sd-case-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .sd-badge { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 650;
+      margin-left: 6px; }
+    .sd-waiting { background: #fee2e2; color: #b91c1c; }
+    .sd-progress { background: #fff3d7; color: #b45309; }
+    .sd-done { background: #dcfce7; color: #15803d; }
+    .sd-list { max-height: 60vh; overflow: auto; }
+    .sd-section + .sd-section { margin-top: 28px; }
+
+    @media (max-width: 850px) {
+      .sd-layout { grid-template-columns: 1fr; }
+      .sd-mapcard { position: static; }
+      #map { height: 36vh; }
+      .sd-header { flex-wrap: wrap; gap: 10px; }
+      .sd-nav { order: 3; width: 100%; margin: 0; }
+      .sd-call { margin-left: auto; }
+      .sd-main { margin: 18px auto; }
+    }
   </style>
 </head>
 <body>
-  <header class="topbar">
-    <strong>Service dashboard</strong>
-    <div class="actions">
-      <span id="who" class="muted"></span>
-      <button id="logout" class="btn btn-secondary btn-small">Log out</button>
+    <header class="sd-header">
+    <span class="sd-brand">
+      <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#007463"/><path d="M6 23 13 8H19L26 23M16 10v4m0 3v6" stroke="white" stroke-width="2.7" fill="none"/></svg>RoadSafe
+    </span>
+    <div class="sd-right">
+      <span id="who" class="sd-muted"></span>
+      <button id="logout" class="sd-btn">Log out</button>
     </div>
   </header>
 
-  <main class="container stack" style="padding-top: 1.5rem; padding-bottom: 3rem;">
-    <div class="alert alert-info">
-      <strong>Call 1990</strong> is still the official ambulance line. This page only supports it.
+  <main class="sd-main">
+    <div class="sd-eyebrow">SRI LANKA &nbsp; / &nbsp; EMERGENCY SERVICES</div>
+    <h1>Service dashboard</h1>
+    <p id="who" class="sd-notice"></p>
+    <p class="sd-notice">Student project &middot; This page only supports Sri Lanka's 1990 ambulance line. For an ambulance, call 1990.</p>
+
+    <div class="sd-shift">
+      <button id="startShift" class="sd-btn sd-primary">Start shift</button>
+      <span id="shiftState" class="sd-muted">Shift not started: no sound alerts.</span>
     </div>
+    <div id="message" class="sd-error" role="status"></div>
 
-    <div class="actions">
-      <button id="startShift" class="btn btn-primary btn-small">Start shift</button>
-      <span id="shiftState" class="muted">Shift not started: no sound alerts.</span>
+    <div class="sd-layout">
+      <section class="sd-card sd-mapcard" aria-label="Accident map">
+        <div id="map"></div>
+        <div class="sd-legend">
+          <span>&#9679; Awaiting response</span><span>&#9679; Response underway</span>
+          <span id="updated"></span>
+        </div>
+      </section>
+
+      <div>
+        <section class="sd-card sd-section">
+          <h2 id="pendingTitle">Waiting cases</h2>
+          <div id="pending" class="sd-list"></div>
+        </section>
+        <section class="sd-card sd-section">
+          <h2 id="mineTitle">My cases</h2>
+          <div id="mine" class="sd-list"></div>
+        </section>
+      </div>
     </div>
-    <p id="updated" class="muted"></p>
-
-    <div id="message" class="alert alert-error hidden" role="status"></div>
-
-    <div id="map"></div>
-
-    <section class="stack">
-      <h2 id="pendingTitle">Waiting cases</h2>
-      <div id="pending" class="stack"></div>
-    </section>
-
-    <section class="stack">
-      <h2 id="mineTitle">My cases</h2>
-      <div id="mine" class="stack"></div>
-    </section>
   </main>
 
   <!-- Order matters: Leaflet, then auth.js, then api.js, then our code -->
@@ -61,13 +133,12 @@
       ARRIVED: { status: "DONE", label: "Done" },
     };
 
-    // Which of A's badge classes to use for each need status (same colours as the public map)
     const BADGE_CLASS = {
-      WAITING: "badge-waiting",
-      ACCEPTED: "badge-progress",
-      ON_THE_WAY: "badge-progress",
-      ARRIVED: "badge-progress",
-      DONE: "badge-resolved",
+      WAITING: "sd-waiting",
+      ACCEPTED: "sd-progress",
+      ON_THE_WAY: "sd-progress",
+      ARRIVED: "sd-progress",
+      DONE: "sd-done",
     };
 
     // ---- Map ----
@@ -88,7 +159,7 @@
 
     function directionsLink(c) {
       const link = document.createElement("a");
-      link.className = "btn btn-secondary btn-small";
+      link.className = "sd-btn";
       link.textContent = "Directions";
       link.href = "https://www.google.com/maps/dir/?api=1&destination=" + c.latitude + "," + c.longitude;
       link.target = "_blank";
@@ -160,14 +231,12 @@
 
     // ---- Page building helpers (all server text goes in with textContent) ----
     function showMessage(text) {
-      const box = document.getElementById("message");
-      box.textContent = text;
-      box.classList.toggle("hidden", !text);   // A's .hidden class
+      document.getElementById("message").textContent = text;   // :empty hides the box
     }
 
-    function makeButton(label, onClick, refreshAfter = true, style = "btn-primary") {
+    function makeButton(label, onClick, refreshAfter = true, primary = true) {
       const button = document.createElement("button");
-      button.className = "btn btn-small " + style;
+      button.className = "sd-btn" + (primary ? " sd-primary" : "");
       button.textContent = label;
       button.addEventListener("click", async () => {
         button.disabled = true;               // stop double clicks
@@ -192,31 +261,31 @@
 
     function emptyNote(text) {
       const p = document.createElement("p");
-      p.className = "muted";
+      p.className = "sd-muted";
       p.textContent = text;
       return p;
     }
 
-    // One card per case. extraButton is optional (Accept or the next status step).
+    // One block per case. extraButton is optional (Accept or the next status step).
     function buildCard(c, extraButton) {
-      const card = document.createElement("div");
-      card.className = "card stack";
+      const card = document.createElement("article");
+      card.className = "sd-case";
 
-      const title = line("case-title", "Accident #" + c.accidentId + " - " + c.type + " - " + c.severity + " ");
+      const title = line("sd-case-title", "Accident #" + c.accidentId + " - " + c.type + " - " + c.severity);
       const badge = document.createElement("span");
-      badge.className = "badge " + (BADGE_CLASS[c.status] || "");
+      badge.className = "sd-badge " + (BADGE_CLASS[c.status] || "");
       badge.textContent = c.status.replace("_", " ");
       title.appendChild(badge);
       card.appendChild(title);
 
-      card.appendChild(line("muted",
+      card.appendChild(line("sd-muted",
         c.distanceKm + " km away | " + (c.injured ? "People injured" : "No injuries reported")));
       if (c.description) card.appendChild(line("", c.description));
 
       const actions = document.createElement("div");
-      actions.className = "actions";
+      actions.className = "sd-case-actions";
       if (extraButton) actions.appendChild(extraButton);
-      actions.appendChild(makeButton("Show on map", async () => showOnMap(c), false, "btn-secondary"));
+      actions.appendChild(makeButton("Show on map", async () => showOnMap(c), false, false));
       actions.appendChild(directionsLink(c));
       card.appendChild(actions);
       return card;
@@ -265,14 +334,17 @@
       loadPending();
       loadMine();
       document.getElementById("updated").textContent =
-        "Last updated: " + new Date().toLocaleTimeString();
+        "Updated " + new Date().toLocaleTimeString();
     }
 
     if (user) {
       document.getElementById("who").textContent = "Logged in as " + user.name;
-      document.getElementById("logout").addEventListener("click", Auth.logout);
+      document.getElementById("logout").addEventListener("click", (e) => {
+        e.preventDefault();
+        Auth.logout();
+      });
       refresh();
-      // Simple catch-up until live WebSocket alerts exist (future work with D)
+      // Simple catch-up when the live connection is not used (the page also polls)
       setInterval(refresh, 15000);
     }
   </script>
