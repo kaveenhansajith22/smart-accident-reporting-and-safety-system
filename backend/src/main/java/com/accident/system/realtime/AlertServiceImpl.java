@@ -11,10 +11,14 @@ public class AlertServiceImpl implements AlertService {
     private static final Logger log = LoggerFactory.getLogger(AlertServiceImpl.class);
 
     private final PublicSocketHandler publicSocket;
+    private final ServiceSocketHandler serviceSocket;
     private final ObjectMapper objectMapper;
 
-    public AlertServiceImpl(PublicSocketHandler publicSocket, ObjectMapper objectMapper) {
+    public AlertServiceImpl(PublicSocketHandler publicSocket,
+            ServiceSocketHandler serviceSocket,
+            ObjectMapper objectMapper) {
         this.publicSocket = publicSocket;
+        this.serviceSocket = serviceSocket;
         this.objectMapper = objectMapper;
     }
 
@@ -24,12 +28,17 @@ public class AlertServiceImpl implements AlertService {
         publicSocket.sendToAll(objectMapper.writeValueAsString(payload));
     }
 
-    // The methods below are still temporary: private sockets come in task 2
     @Override
     public void alertService(Long serviceId, Object payload) {
-        log.info("STUB alert to service {}: {}", serviceId, payload);
+        if (isServiceOnline(serviceId)) {
+            serviceSocket.sendTo(serviceId, objectMapper.writeValueAsString(payload));
+        } else {
+            // task 3 will send the simulated SMS here
+            log.info("Service {} is offline, alert not sent: {}", serviceId, payload);
+        }
     }
 
+    // Still temporary: the volunteer socket comes next
     @Override
     public void alertVolunteer(Long volunteerId, Object payload) {
         log.info("STUB alert to volunteer {}: {}", volunteerId, payload);
@@ -37,6 +46,6 @@ public class AlertServiceImpl implements AlertService {
 
     @Override
     public boolean isServiceOnline(Long serviceId) {
-        return false;
+        return serviceSocket.isOnline(serviceId);
     }
 }
