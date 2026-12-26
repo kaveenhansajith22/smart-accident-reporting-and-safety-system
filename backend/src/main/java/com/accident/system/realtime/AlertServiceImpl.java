@@ -12,13 +12,16 @@ public class AlertServiceImpl implements AlertService {
 
     private final PublicSocketHandler publicSocket;
     private final ServiceSocketHandler serviceSocket;
+    private final VolunteerSocketHandler volunteerSocket;
     private final ObjectMapper objectMapper;
 
     public AlertServiceImpl(PublicSocketHandler publicSocket,
             ServiceSocketHandler serviceSocket,
+            VolunteerSocketHandler volunteerSocket,
             ObjectMapper objectMapper) {
         this.publicSocket = publicSocket;
         this.serviceSocket = serviceSocket;
+        this.volunteerSocket = volunteerSocket;
         this.objectMapper = objectMapper;
     }
 
@@ -38,10 +41,9 @@ public class AlertServiceImpl implements AlertService {
         }
     }
 
-    // Still temporary: the volunteer socket comes next
     @Override
     public void alertVolunteer(Long volunteerId, Object payload) {
-        log.info("STUB alert to volunteer {}: {}", volunteerId, payload);
+        volunteerSocket.sendTo(volunteerId, objectMapper.writeValueAsString(payload));
     }
 
     @Override
