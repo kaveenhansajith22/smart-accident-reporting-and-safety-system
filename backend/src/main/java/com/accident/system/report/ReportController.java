@@ -1,6 +1,7 @@
 package com.accident.system.report;
 
 import com.accident.system.security.CurrentUser;
+import com.accident.system.volunteer.VolunteerAlertService;
 import jakarta.validation.Valid;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
@@ -25,7 +26,11 @@ public class ReportController {
 
     private final CurrentUser currentUser;
 
-    public ReportController(ReportService service, AccidentPhotoService photos, CurrentUser currentUser) {
+    private final VolunteerAlertService volunteerAlerts;
+
+    public ReportController(ReportService service, AccidentPhotoService photos, CurrentUser currentUser,
+            VolunteerAlertService volunteerAlerts) {
+        this.volunteerAlerts = volunteerAlerts;
         this.currentUser = currentUser;
         this.photos = photos;
         this.service = service;
@@ -45,6 +50,7 @@ public class ReportController {
         }
 
         var saved = service.saveReport(citizenId, request);
+        volunteerAlerts.alertNearby(saved, citizenId);
 
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(Map.of("id", saved.getId()));

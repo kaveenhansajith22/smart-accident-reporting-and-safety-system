@@ -91,7 +91,6 @@ async function accept() {
         + result.latitude + "," + result.longitude;
 
     showFirstAid(element("firstAid"), result.firstAid);
-    element("disclaimer").textContent = result.firstAid.disclaimer;
     showMessage("Accepted. Stay safe.");
 }
 
