@@ -1,4 +1,4 @@
-<script src="/common/firstaid.js"></script>
+
 Auth.requireRole("CITIZEN"); // a volunteer is a citizen with an approved profile
 
 const element = (id) => document.getElementById(id);
