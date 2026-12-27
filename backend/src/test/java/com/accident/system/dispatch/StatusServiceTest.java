@@ -3,6 +3,7 @@ package com.accident.system.dispatch;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -121,5 +122,16 @@ class StatusServiceTest {
         statusService.update(1L, 5L, NeedStatus.ON_THE_WAY);
 
         verify(publicSender).send(any());
+    }
+
+        @Test
+    void publicMessageCarriesTheNewStatusNotDone() {
+        serviceOwns(need(NeedStatus.ACCEPTED));
+
+        statusService.update(1L, 5L, NeedStatus.ON_THE_WAY);
+
+        verify(publicSender).send(argThat(m -> m instanceof java.util.Map<?, ?> map
+                && "need_update".equals(map.get("event"))
+                && NeedStatus.ON_THE_WAY.equals(map.get("status"))));
     }
 }
