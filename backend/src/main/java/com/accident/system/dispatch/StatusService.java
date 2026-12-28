@@ -54,7 +54,7 @@ public class StatusService {
         needRepository.save(need);
 
         publicSender.send(Map.of("event", "need_update", "id", accidentId,
-            "serviceType", need.getServiceType(), "status", NeedStatus.DONE));
+            "serviceType", need.getServiceType(), "status", newStatus));
 
         if (newStatus == NeedStatus.DONE) {
             resolveAccidentIfAllDone(accidentId, now);

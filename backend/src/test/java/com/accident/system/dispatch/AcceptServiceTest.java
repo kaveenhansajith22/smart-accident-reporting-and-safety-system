@@ -14,9 +14,11 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.times;
 
 import java.util.Optional;
+import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import com.accident.system.entity.Accident;
 import com.accident.system.entity.EmergencyService;
@@ -97,5 +99,27 @@ class AcceptServiceTest {
 
         verify(publicSender, times(1)).send(argThat(m -> m instanceof java.util.Map<?, ?> map
                 && "need_update".equals(map.get("event"))));
+    }
+
+        @Test
+    void publicMessagesCarryTheRealValues() {
+        when(needRepository.claim(any(), any(), any(), any(), any(), any())).thenReturn(1);
+        when(accidentRepository.findById(1L)).thenReturn(Optional.of(new Accident()));
+
+        acceptService.accept(1L, 5L);
+
+        ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
+        verify(publicSender, org.mockito.Mockito.times(2)).send(captor.capture());
+
+        // Order in AcceptService: the accident status change is sent first, then the need update
+        Map<?, ?> statusUpdate = (Map<?, ?>) captor.getAllValues().get(0);
+        assertEquals("status_update", statusUpdate.get("event"));
+        assertEquals(AccidentStatus.IN_PROGRESS, statusUpdate.get("status"));
+
+        Map<?, ?> needUpdate = (Map<?, ?>) captor.getAllValues().get(1);
+        assertEquals("need_update", needUpdate.get("event"));
+        assertEquals(1L, needUpdate.get("id"));
+        assertEquals(ServiceType.AMBULANCE, needUpdate.get("serviceType"));
+        assertEquals(NeedStatus.ACCEPTED, needUpdate.get("status"));
     }
 }

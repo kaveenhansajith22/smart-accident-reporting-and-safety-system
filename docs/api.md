@@ -135,3 +135,8 @@ status changes send `need_update` and `status_update` to the public map.
 Delivery (WebSocket, with the SMS fallback) is handled by `AlertService`
 (see the realtime section). The dashboard also reloads pending cases every
 15 seconds, so nothing is missed while disconnected.
+The messages carry the real values:
+- `need_update`: `{event, id, serviceType, status}` where `status` is the new need status
+  (ACCEPTED, ON_THE_WAY, ARRIVED or DONE).
+- `status_update`: `{event, id, status}` where `status` is the new accident status
+  (IN_PROGRESS when the first need is accepted, RESOLVED when all needs are DONE).

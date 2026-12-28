@@ -17,6 +17,7 @@ import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import com.accident.system.dispatch.NearbyServiceFinder.ServiceDistance;
 import com.accident.system.entity.Accident;
@@ -129,5 +130,25 @@ class DispatchServiceImplTest {
 
         verify(alertSender).alert(eq(20L), any());
         verify(finder, never()).findWider(eq(ServiceType.AMBULANCE), anyDouble(), anyDouble(), anySet());
+    }
+
+        @Test
+    void alertPayloadCarriesTheRealAccidentValues() {
+        when(finder.findNearest(eq(ServiceType.POLICE), anyDouble(), anyDouble()))
+                .thenReturn(List.of(nearby(10, 1.26)));
+
+        dispatchService.dispatch(accident(AccidentType.COLLISION, Severity.MINOR, false));
+
+        ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
+        verify(alertSender).alert(eq(10L), captor.capture());
+
+        Map<?, ?> payload = (Map<?, ?>) captor.getValue();
+        assertEquals("new_accident", payload.get("event"));
+        assertEquals(1L, payload.get("id"));
+        assertEquals(AccidentType.COLLISION, payload.get("type"));
+        assertEquals(Severity.MINOR, payload.get("severity"));
+        assertEquals(false, payload.get("injured"));
+        assertEquals(ServiceType.POLICE, payload.get("serviceNeeded"));
+        assertEquals(1.3, payload.get("distanceKm"));   // 1.26 rounded to one decimal
     }
 }
