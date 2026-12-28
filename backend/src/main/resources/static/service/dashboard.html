@@ -344,7 +344,19 @@
         Auth.logout();
       });
       refresh();
-      // Simple catch-up when the live connection is not used (the page also polls)
+      // The server sends private alerts after commit. Reload the authoritative case list.
+      function connectService() {
+        const token = Auth.getToken();
+        if (!token) return;
+        const protocol = location.protocol === "https:" ? "wss://" : "ws://";
+        const socket = new WebSocket(protocol + location.host + "/ws/service?token=" + encodeURIComponent(token));
+        socket.onmessage = refresh;
+        socket.onclose = event => {
+          if (event.code !== 1008) setTimeout(connectService, 5000);
+        };
+      }
+      connectService();
+      // Poll as a fallback during connection loss.
       setInterval(refresh, 15000);
     }
   </script>

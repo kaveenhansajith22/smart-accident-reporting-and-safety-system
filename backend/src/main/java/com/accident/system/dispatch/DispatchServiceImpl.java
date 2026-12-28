@@ -111,8 +111,8 @@ public class DispatchServiceImpl implements DispatchService {
         Notification log = new Notification();
         log.setServiceId(serviceId);
         log.setAccidentId(accidentId);
-        // WEBSOCKET for now. D's AlertService will decide WEBSOCKET or SMS later.
-        log.setChannel(Notification.Channel.WEBSOCKET);
+        // Record the intended channel at dispatch time, not a delivery receipt.
+        log.setChannel(alertSender.isOnline(serviceId) ? Notification.Channel.WEBSOCKET : Notification.Channel.SMS);
         log.setRead(false);
         log.setCreatedAt(LocalDateTime.now());
         notificationRepository.save(log);

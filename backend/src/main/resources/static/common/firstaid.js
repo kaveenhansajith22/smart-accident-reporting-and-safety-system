@@ -15,8 +15,10 @@ function showFirstAid(container, guide) {
     const next = make("button", "Next");
     const read = make("button", "Read aloud");
 
+    read.hidden = !window.speechSynthesis || !window.SpeechSynthesisUtterance;
+
     function update() {
-        speechSynthesis.cancel(); // stop reading the previous step
+        window.speechSynthesis?.cancel(); // stop reading the previous step
         count.textContent = "Step " + (current + 1) + " of " + guide.steps.length;
         step.textContent = guide.steps[current];
         back.disabled = current === 0;
@@ -26,7 +28,7 @@ function showFirstAid(container, guide) {
     back.onclick = () => { current--; update(); };
     next.onclick = () => { current++; update(); };
     read.onclick = () => {
-        speechSynthesis.cancel();
+        window.speechSynthesis?.cancel();
         speechSynthesis.speak(new SpeechSynthesisUtterance(step.textContent));
     };
 

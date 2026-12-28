@@ -1,5 +1,26 @@
 # API contract
-Copy sections 5 to 9 of the project brief here during Stage 0.
+## Citizen reports
+
+See [reporting and public map](reporting-and-public-map.md) for the full workflow.
+Use a citizen bearer token for protected routes. The active map is public.
+
+| Method | Route | Result |
+|---|---|---|
+| POST | `/api/accidents` | 201 with id, servicesAlerted and firstAid or 409 for a nearby match |
+| GET | `/api/accidents/active` | Public active reports, service needs and responder counts |
+| GET | `/api/accidents/mine` | Signed-in citizen's report history |
+| POST | `/api/accidents/{id}/confirm` | Updated confirmationCount or 409 if already counted or closed |
+
+Example request
+
+```json
+{"type":"COLLISION","severity":"SERIOUS","injured":true,"latitude":7.21,"longitude":79.84}
+```
+
+A successful response includes a generated id, service target counts by type
+(including zero when none are nearby), and a firstAid object with steps and
+disclaimer. A public new_accident event carries the same fields as a public
+map row plus the event name. Private service messages have a different payload.
 
 ## Accident photos
 

@@ -203,15 +203,12 @@ async function submitReport(json, file, anyway = false) {
     byId("receipt").hidden = false;
     byId("saved").textContent = "Report #" + savedId + " saved";
     byId("services").textContent = result.servicesAlerted
-        ? "Service alerts · " + Object.entries(result.servicesAlerted).map(([key,n])=>label(key)+" "+n).join(", ")
+        ? "Demo alerts requested · " + Object.entries(result.servicesAlerted).map(([key,n])=>label(key)+" "+n).join(", ")
         : "No dispatch confirmation available.";
     const guide = byId("guide");
     guide.replaceChildren();
     if (result.firstAid?.steps?.length) {
-        guide.append(element("h2","First aid"),element("p",result.firstAid.disclaimer));
-        const steps = element("ol","");
-        for (const step of result.firstAid.steps) steps.append(element("li",step));
-        guide.append(steps);
+        showFirstAid(guide, result.firstAid);
     }
     byId("saved").scrollIntoView({block:"center"});
     if (file) await uploadPhoto(savedId,file);
@@ -257,6 +254,7 @@ function showPage() {
     byId("reportPanel").hidden = page !== "report";
     map?.invalidateSize();
     if (savedId && page !== "report") {
+        window.speechSynthesis?.cancel();
         savedId = null;
         form.reset();
         byId("photo").onchange();
@@ -279,7 +277,7 @@ function showPage() {
 window.addEventListener("hashchange",showPage);
 showPage();
 
-// The current demo socket echoes arbitrary text. Always reload trusted API data.
+// Coalesce bursts of status changes and refresh the privacy-filtered public list.
 let scheduled = false;
 function refreshSoon() {
     if (page !== "map" || scheduled || document.hidden) return;
@@ -289,6 +287,13 @@ function refreshSoon() {
         if (page === "map") loadMap().catch(error => feedback(error.message));
     },1000);
 }
-const socket = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws/public");
-socket.onmessage = refreshSoon;
-setInterval(refreshSoon,30000);
+function connectPublicMap() {
+    const protocol = location.protocol === "https:" ? "wss://" : "ws://";
+    const socket = new WebSocket(protocol + location.host + "/ws/public");
+    socket.onopen = refreshSoon;
+    socket.onmessage = refreshSoon;
+    socket.onclose = () => setTimeout(connectPublicMap, 5000);
+}
+connectPublicMap();
+document.addEventListener("visibilitychange", refreshSoon);
+setInterval(refreshSoon, 30000);
