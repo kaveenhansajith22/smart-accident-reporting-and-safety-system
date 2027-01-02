@@ -1,5 +1,6 @@
 package com.accident.system.realtime;
 
+import java.io.IOException;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -20,19 +21,23 @@ public class PublicSocketHandler extends TextWebSocketHandler {
         sessions.add(session);
     }
 
-    // TEMPORARY test: remove later so strangers can't send to everyone
-    @Override
-    protected void handleTextMessage(WebSocketSession sender, TextMessage message) throws Exception {
-        for (WebSocketSession session : sessions) {
-            if (session.isOpen()) {
-                session.sendMessage(message);
-            }
-        }
-    }
-
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
-        // Forget closed tabs so we don't send to them
         sessions.remove(session);
+    }
+
+    public void sendToAll(String json) {
+        for (WebSocketSession session : sessions) {
+            // one message at a time per connection, or sending can fail
+            synchronized (session) {
+                try {
+                    if (session.isOpen()) {
+                        session.sendMessage(new TextMessage(json));
+                    }
+                } catch (IOException e) {
+                    sessions.remove(session); // broken connection, forget it
+                }
+            }
+        }
     }
 }

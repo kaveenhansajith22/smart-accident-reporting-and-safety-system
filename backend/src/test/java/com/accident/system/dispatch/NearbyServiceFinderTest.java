@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
@@ -106,5 +107,27 @@ class NearbyServiceFinderTest {
                 NearbyServiceFinder.selectNearest(all, ServiceType.AMBULANCE, LAT, LON);
 
         assertTrue(result.isEmpty());
+    }
+
+        @Test
+    void widerSearchSkipsServicesAlreadyAlerted() {
+        List<EmergencyService> all = List.of(
+                service(1, ServiceType.AMBULANCE, 0.2, true),
+                service(2, ServiceType.AMBULANCE, 0.21, true));
+
+        List<ServiceDistance> result = NearbyServiceFinder.selectWider(
+                all, ServiceType.AMBULANCE, LAT, LON, Set.of(1L));
+
+        assertEquals(1, result.size());
+        assertEquals(2L, result.get(0).service().getId());
+    }
+
+    @Test
+    void widerSearchReachesFiftyKm() {
+        // 0.4 degree is about 44 km.
+        List<EmergencyService> all = List.of(service(1, ServiceType.AMBULANCE, 0.4, true));
+
+        assertEquals(1, NearbyServiceFinder.selectWider(
+                all, ServiceType.AMBULANCE, LAT, LON, Set.of()).size());
     }
 }

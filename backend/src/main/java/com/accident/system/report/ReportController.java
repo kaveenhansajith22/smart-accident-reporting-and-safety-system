@@ -25,7 +25,11 @@ public class ReportController {
 
     private final CurrentUser currentUser;
 
-    public ReportController(ReportService service, AccidentPhotoService photos, CurrentUser currentUser) {
+    private final ReportSubmission submission;
+
+    public ReportController(ReportService service, AccidentPhotoService photos, CurrentUser currentUser,
+            ReportSubmission submission) {
+        this.submission = submission;
         this.currentUser = currentUser;
         this.photos = photos;
         this.service = service;
@@ -44,10 +48,8 @@ public class ReportController {
             }
         }
 
-        var saved = service.saveReport(citizenId, request);
-
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(Map.of("id", saved.getId()));
+                .body(submission.submit(citizenId, request));
     }
 
     @PostMapping(value = "/api/accidents/{id}/photo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
